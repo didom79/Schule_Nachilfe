@@ -3,6 +3,8 @@
 addTest({
   id: "deutsch-das-dass-1",
   fach: "deutsch",
+  kapitel: "d-13",
+  art: "klassenarbeit",
   titel: "„das“ oder „dass“?",
   beschreibung: "Mit der Ersatzprobe sicher entscheiden.",
   quelle: "ergaenzt",
@@ -46,5 +48,64 @@ addTest({
     { titel: "Ersatzprobe", punkte: ["Ersetzbar durch <b>dieses / jenes / welches</b> → <b>das</b>", "Nicht ersetzbar → <b>dass</b>"] },
     { titel: "das", punkte: ["Artikel: das Haus", "Relativpronomen: das Kind, das lacht", "Demonstrativpronomen: Das stimmt."] },
     { titel: "dass", punkte: ["Konjunktion, leitet Nebensatz ein", "oft nach glauben, wissen, hoffen, sagen, denken", "Verb steht am Ende: …, dass er gewinnt."] }
+  ]
+});
+
+addTest({
+  id: "deutsch-konjunktiv-1",
+  fach: "deutsch",
+  kapitel: "d-13",
+  art: "uebung",
+  titel: "Konjunktiv I und II, indirekte Rede",
+  beschreibung: "Konjunktiv bilden, indirekte Rede richtig wiedergeben, Ersatzformen nutzen.",
+  quelle: "ergaenzt",
+  regeln: [
+    {
+      titel: "Konjunktiv I bilden",
+      text: "Infinitiv-Stamm + Endung: ich geh<b>e</b>, du geh<b>est</b>, er/sie/es geh<b>e</b>, wir geh<b>en</b>, ihr geh<b>et</b>, sie geh<b>en</b>. Am wichtigsten ist die 3. Person Singular.",
+      beispiele: ["er hat → er <b>habe</b>", "sie kommt → sie <b>komme</b>", "er kann → er <b>könne</b>", "Ausnahme sein: ich sei, du seist, er <b>sei</b>, wir seien, sie seien"]
+    },
+    {
+      titel: "Indirekte Rede",
+      text: "Was jemand gesagt hat, gibt man im <b>Konjunktiv I</b> wieder. Pronomen werden angepasst (ich → er/sie). Keine Anführungszeichen, oft mit „dass“ oder ohne.",
+      beispiele: ["Tom sagt: „Ich bin müde.“ → Tom sagt, er <b>sei</b> müde.", "Lea sagt: „Ich habe Hunger.“ → Lea sagt, sie <b>habe</b> Hunger."]
+    },
+    {
+      titel: "Ersatzform: Konjunktiv II",
+      text: "Klingt der Konjunktiv I genauso wie der Indikativ (vor allem bei „wir“ und „sie“ Plural), nimmt man den <b>Konjunktiv II</b> oder <b>würde + Infinitiv</b>.",
+      beispiele: ["Sie sagen: „Wir haben keine Zeit.“ → Sie sagen, sie <b>hätten</b> keine Zeit. (sie haben = Indikativ)", "Er fragte: „Kommst du mit?“ → Er fragte, ob ich <b>mitkäme</b>."]
+    },
+    {
+      titel: "Konjunktiv II bilden und benutzen",
+      text: "Vom Präteritum, oft mit Umlaut: hatte → <b>hätte</b>, war → <b>wäre</b>, kam → <b>käme</b>, ging → <b>ginge</b>. Ersatz: <b>würde + Infinitiv</b>. Benutzt für Wünsche, Irreales und höfliche Bitten.",
+      beispiele: ["Wenn ich doch mehr Zeit <b>hätte</b>!", "Ich <b>würde</b> gern mitkommen.", "<b>Könntest</b> du mir helfen?"]
+    }
+  ],
+  fragen: [
+    { typ: "eingabe", frage: "Konjunktiv I: <b>er hat</b> → er ___", antworten: ["habe", "er habe"], regel: 0,
+      erklaerung: "Stamm hab- + e: er habe." },
+    { typ: "eingabe", frage: "Konjunktiv I: <b>sie ist</b> → sie ___", antworten: ["sei", "sie sei"], regel: 0,
+      erklaerung: "sein ist unregelmäßig: er/sie/es sei." },
+    { typ: "eingabe", frage: "Konjunktiv I: <b>er kann</b> → er ___", antworten: ["könne", "er könne"], regel: 0,
+      erklaerung: "Infinitiv können, Stamm könn- + e: er könne." },
+    { typ: "auswahl", frage: "Tom sagt: „Ich bin müde.“ Wie lautet die indirekte Rede?", optionen: ["Tom sagt, er sei müde.", "Tom sagt, ich sei müde.", "Tom sagt, er bin müde.", "Tom sagt, er seie müde."], richtig: 0, regel: 1,
+      erklaerung: "Pronomen anpassen (ich → er) und Konjunktiv I von sein: er sei." },
+    { typ: "auswahl", frage: "Die Schüler sagen: „Wir haben keine Zeit.“ Welche indirekte Rede ist richtig?", optionen: ["Die Schüler sagen, sie hätten keine Zeit.", "Die Schüler sagen, sie haben keine Zeit.", "Die Schüler sagen, sie habe keine Zeit.", "Die Schüler sagen, wir hätten keine Zeit."], richtig: 0, regel: 2,
+      erklaerung: "Konjunktiv I „sie haben“ sieht aus wie der Indikativ. Deshalb Ersatzform Konjunktiv II: sie hätten." },
+    { typ: "eingabe", frage: "Konjunktiv II: <b>wir haben</b> → wir ___", antworten: ["hätten", "wir hätten"], regel: 3,
+      erklaerung: "Präteritum hatten → mit Umlaut: hätten." },
+    { typ: "eingabe", frage: "Konjunktiv II: <b>ich gehe</b> → ich ___ (eine Form genügt)", antworten: ["ginge", "ich ginge", "würde gehen", "ich würde gehen"], regel: 3,
+      erklaerung: "Präteritum ging → ginge. Üblicher ist heute die Ersatzform: ich würde gehen." },
+    { typ: "auswahl", frage: "Welcher Satz drückt einen <b>irrealen Wunsch</b> aus?", optionen: ["Wenn ich doch mehr Zeit hätte!", "Ich habe mehr Zeit.", "Er sagt, er habe Zeit.", "Hast du Zeit?"], richtig: 0, regel: 3,
+      erklaerung: "Wünsche, die (noch) nicht wahr sind, stehen im Konjunktiv II: hätte." },
+    { typ: "wahrfalsch", frage: "In der indirekten Rede verwendet man in der Regel den Konjunktiv I.", richtig: true, regel: 1,
+      erklaerung: "Richtig. Nur wenn der Konjunktiv I wie der Indikativ klingt, weicht man auf Konjunktiv II oder würde aus." },
+    { typ: "auswahl", frage: "Er fragte: „Kommst du mit?“ Welche indirekte Rede ist richtig?", optionen: ["Er fragte, ob ich mitkäme.", "Er fragte, kommst du mit.", "Er fragte, dass ich mitkomme.", "Er fragte, ob du mitkämst?"], richtig: 0, regel: 2,
+      erklaerung: "Fragen ohne Fragewort → „ob“. Pronomen anpassen (du → ich). „ich komme mit“ klingt wie der Indikativ, daher Konjunktiv II: mitkäme. Kein Fragezeichen." }
+  ],
+  spickzettel: [
+    { titel: "Konjunktiv I (indirekte Rede)", punkte: ["Stamm + e: er habe, sie komme, er könne", "sein: er sei, sie seien", "Pronomen anpassen: ich → er/sie"] },
+    { titel: "Ersatzform", punkte: ["Konj. I = Indikativ? → Konjunktiv II oder würde", "sie haben → sie hätten", "Frage ohne Fragewort → „ob“"] },
+    { titel: "Konjunktiv II", punkte: ["vom Präteritum + Umlaut: hätte, wäre, käme, ginge", "Ersatz: würde + Infinitiv", "für Wünsche, Irreales, höfliche Bitten"] }
   ]
 });

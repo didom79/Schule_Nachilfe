@@ -13,6 +13,10 @@ Fächer: Mathematik, Französisch (À plus! 2, Cornelsen), Deutsch, Englisch, Bi
 - **Vorlesen:** 🔊-Knopf bei Französisch und Englisch (Aufgabe und Lösungssatz), über die Sprachausgabe des Geräts
 - **Für Eltern:** Übersicht mit Tests pro Tag, Trefferquote, Serie, offenen Fehlern und Ergebnissen pro Test (Link unten auf jeder Seite)
 - **Einstellungen:** Name für die Begrüßung, Lieblingsfarbe, Hell/Dunkel (oder wie das Gerät), Töne an/aus
+- **Hausaufgabe oder Klassenarbeit:** jede Fachseite hat zwei Bereiche. „Hausaufgabe“ zeigt alle Kapitel aus dem Inhaltsverzeichnis des Schulbuchs mit den Übungen dazu (das aktuelle Kapitel ist markiert und änderbar). „Klassenarbeit vorbereiten“ zeigt alle Tests und die geplanten Arbeiten
+- **Checkliste fotografieren:** die Schrift wird direkt auf dem Gerät erkannt (Tesseract.js, kein Server), die Themen werden mit den Buchkapiteln abgeglichen und passende Tests vorgeschlagen. Dazu Termin der Arbeit, Countdown auf der Startseite und ein Test-Vorschlag pro Tag
+- **Deutsch-Schreibaufgaben:** Baupläne mit Schritten und Checkliste zum Abhaken (ohne Bewertung)
+- **Weitermachen:** die App öffnet wieder dort, wo man war, im Test bei derselben Frage. Nach mehr als 7 Tagen nur als „Weitermachen“-Karte auf der Startseite
 - Kennzeichnung der Herkunft: **„Aus dem Buch“** (mit Seitenangabe) oder **„Ergänzt (nicht aus dem Buch)“**
 - Läuft als **installierbare App (PWA)** auf Handy, Tablet und PC und funktioniert danach auch offline
 
@@ -50,7 +54,12 @@ js/registry.js          Liste der Fächer + addTest()
 js/app.js               Quiz-Logik, Seiten, Fortschritt, PWA
 js/spiel.js             Punkte, Level, Lern-Serie, Abzeichen, Einstellungen
 js/effekte.js           Konfetti und Töne
+js/plan.js              Klassenarbeiten, Countdown, Tagesvorschlag, Weitermachen
+js/erkennung.js         Abgleich des erkannten Checklisten-Texts mit den Buchkapiteln
 content/<fach>.js       Die Tests, eine Datei pro Fach
+content/kapitel.js      Kapitel der Schulbücher (aus den Inhaltsverzeichnissen) + Stichwörter
+content/bauplaene.js    Baupläne + Checklisten für Deutsch-Schreibaufgaben
+vendor/tesseract/       Texterkennung (Tesseract.js 7, Apache-2.0), wird erst beim ersten Foto geladen
 manifest.webmanifest    App-Name und Symbole (PWA)
 sw.js                   Offline-Speicher (Service Worker)
 icons/                  App-Symbole
@@ -68,6 +77,8 @@ addTest({
   beschreibung: "Kurzer Satz, worum es geht.",
   quelle: "buch",                         // "buch" = aus Buch/Material, "ergaenzt" = selbst ergänzt
   quellenangabe: "À plus! 2, Unité 2, S. 34",
+  // kapitel: "m-3",                      // optional: Kapitel-ID aus content/kapitel.js (Französisch hat noch keine)
+  art: "uebung",                          // optional: "uebung" (Hausaufgabe) oder "klassenarbeit"
   regeln: [
     { titel: "Regel", text: "Erklärung (HTML erlaubt)", beispiele: ["Beispiel 1", "Beispiel 2"] }
   ],
@@ -115,4 +126,11 @@ Die Regeln für Punkte, Level, Lern-Serie und Abzeichen prüfen:
 
 ```bash
 node tools/check-spiel.js
+```
+
+Checklisten-Erkennung und Planung (Countdown, Tagesvorschlag, Weitermachen) prüfen:
+
+```bash
+node tools/check-erkennung.js
+node tools/check-plan.js
 ```

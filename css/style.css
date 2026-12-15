@@ -390,3 +390,114 @@ code, .formel { font-family: ui-monospace, Menlo, Consolas, monospace; backgroun
 .tabelle tr:last-child td { border-bottom: 0; }
 .badge-schlecht { background: var(--nok-bg); color: var(--nok); }
 .footer p { margin: .4em 0; }
+
+/* ---------- Hausaufgabe / Klassenarbeit / Weitermachen ---------- */
+.unterzeile { color: var(--muted); margin: -.2em 0 .8em; }
+.klein { font-size: .88rem; color: var(--muted); }
+.unsichtbar { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+
+.reiter-leiste { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 6px; }
+.reiter {
+  display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 16px; text-decoration: none; color: var(--fg);
+  background: var(--card); border: 2px solid var(--line); transition: border-color .15s, transform .15s;
+}
+.reiter strong { font-size: 1.05rem; }
+.reiter small { color: var(--muted); }
+.reiter:hover { transform: translateY(-2px); }
+.reiter.aktiv { border-color: var(--fach); background: linear-gradient(135deg, color-mix(in srgb, var(--fach) 16%, var(--card)), var(--card)); }
+
+.kapitel-liste { display: grid; gap: 12px; }
+.kapitel { padding: 0; overflow: hidden; }
+.kapitel > summary, .kapitel-kopf { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; list-style: none; }
+.kapitel > summary::-webkit-details-marker { display: none; }
+.kapitel > summary::after { content: "›"; margin-left: auto; font-size: 1.4rem; color: var(--muted); transition: transform .2s; }
+.kapitel[open] > summary::after { transform: rotate(90deg); }
+.kapitel-kopf { cursor: default; }
+.kap-nr {
+  flex: none; display: grid; place-items: center; min-width: 40px; height: 40px; padding: 0 6px; border-radius: 12px;
+  background: var(--akzent-weich); color: var(--akzent); font-weight: 800;
+}
+.kap-titel { display: flex; flex-direction: column; }
+.kap-titel small { color: var(--muted); }
+.kapitel-aktuell { border-color: var(--akzent); box-shadow: 0 0 0 2px var(--akzent-weich), var(--schatten); }
+.kapitel-aktuell .kap-nr { background: var(--primary); color: #fff; }
+.kapitel-inhalt { padding: 0 16px 16px; }
+.kapitel-inhalt .test-liste { margin: 10px 0; }
+.kapitel-inhalt .test-card { box-shadow: none; background: var(--bg); }
+.abschnitte { margin: 0 0 6px; padding-left: 1.2em; color: var(--muted); font-size: .92rem; }
+.badge-aktuell { background: var(--primary); color: #fff; }
+.badge-kapitel { background: var(--bg2); color: var(--muted); }
+.badge:not([class*="badge-"]) { background: var(--bg2); color: var(--muted); }
+
+.aktion-karte, .weiter-karte, .arbeit-karte {
+  display: flex; align-items: center; gap: 14px; margin-top: 14px; text-decoration: none; color: var(--fg); transition: transform .15s;
+}
+.aktion-karte:hover, .weiter-karte:hover, .arbeit-karte:hover { transform: translateY(-2px); }
+.aktion-karte small, .weiter-karte small, .arbeit-karte small { display: block; color: var(--muted); }
+.aktion-karte .abz-icon, .weiter-karte .abz-icon { filter: none; opacity: 1; font-size: 2rem; }
+.aktion-karte { border: 2px dashed color-mix(in srgb, var(--akzent) 55%, var(--line)); background: var(--akzent-weich); }
+.weiter-karte { border-color: color-mix(in srgb, var(--akzent) 45%, var(--line)); background: linear-gradient(90deg, var(--akzent-weich), var(--card)); }
+.arbeiten { display: grid; gap: 10px; }
+.arbeiten .arbeit-karte { margin-top: 0; }
+.arbeit-karte { border-left: 6px solid var(--fach); }
+
+.countdown {
+  flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 62px; height: 62px; border-radius: 16px;
+  background: color-mix(in srgb, var(--fach) 16%, var(--card)); color: var(--fg); line-height: 1;
+}
+.countdown strong { font-size: 1.5rem; font-weight: 800; }
+.countdown small { font-size: .75rem; margin-top: 2px; }
+.countdown.gross { min-width: 86px; height: 86px; }
+.countdown.gross strong { font-size: 2.2rem; }
+.arbeit-kopf { display: flex; align-items: center; gap: 18px; border-left: 6px solid var(--fach); }
+.arbeit-kopf h1 { margin: 0 0 .1em; font-size: 1.5rem; }
+.arbeit-kopf p { margin: 0 0 6px; color: var(--muted); }
+.arbeit-kopf small { color: var(--muted); }
+.mini-balken.breit { height: 10px; max-width: 320px; }
+
+.schritt { margin-top: 14px; }
+.schritt h2 { display: flex; align-items: center; gap: 10px; margin-bottom: .4em; }
+.schritt-nr { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--primary); color: #fff; font-size: .95rem; }
+.schritt p { margin-top: 0; }
+.schritt details { margin-top: 12px; }
+.schritt summary { cursor: pointer; font-weight: 700; }
+.schritt textarea {
+  width: 100%; box-sizing: border-box; font: inherit; font-size: .92rem; padding: 10px 12px; border-radius: 12px;
+  border: 2px solid var(--line); background: var(--bg); color: var(--fg); margin-bottom: 8px; resize: vertical;
+}
+.ocr-status { margin-top: 12px; }
+.ocr-status p { margin: 0; font-weight: 600; }
+.kapitel-wahl { display: grid; gap: 8px; }
+.kapitel-option small { display: block; color: var(--muted); }
+.kapitel-option span { display: flex; flex-direction: column; }
+.treffer { color: var(--ok); font-weight: 600; }
+.felder { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.felder .feld { font-weight: 700; }
+.felder input {
+  font: inherit; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); color: var(--fg); min-height: 46px; box-sizing: border-box; width: 100%;
+}
+.btn-gefahr { color: var(--nok); border-color: color-mix(in srgb, var(--nok) 50%, var(--line)); }
+.erkannt { margin-top: 14px; }
+.erkannt pre { white-space: pre-wrap; font-size: .85rem; color: var(--muted); margin: 10px 0 0; }
+
+.bauplan-schritte { list-style: none; counter-reset: schritt; padding: 0; display: grid; gap: 10px; }
+.bauplan-schritte li { counter-increment: schritt; position: relative; padding-left: 60px; }
+.bauplan-schritte li::before {
+  content: counter(schritt); position: absolute; left: 16px; top: 16px; display: grid; place-items: center;
+  width: 30px; height: 30px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 800;
+}
+.bauplan-schritte p { margin: .3em 0 0; color: var(--muted); }
+.checkliste { display: grid; gap: 4px; }
+.check { display: flex; gap: 12px; align-items: flex-start; padding: 8px 4px; cursor: pointer; border-radius: 10px; }
+.check:hover { background: var(--bg2); }
+.check input { width: 22px; height: 22px; flex: none; accent-color: var(--ok); margin-top: 1px; }
+.check:has(input:checked) span { color: var(--muted); text-decoration: line-through; }
+.bp-status { font-weight: 700; }
+
+.weiter-hinweis { padding: 8px 12px; border-radius: 12px; background: var(--akzent-weich); font-size: .92rem; }
+.link-btn { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--akzent); text-decoration: underline; cursor: pointer; }
+
+@media (max-width: 560px) {
+  .reiter-leiste, .felder { grid-template-columns: 1fr; }
+  .arbeit-kopf { flex-direction: column; align-items: flex-start; }
+}
