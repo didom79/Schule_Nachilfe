@@ -114,6 +114,14 @@ Bei Antworten wird Groß-/Kleinschreibung standardmäßig ignoriert. Stimmt eine
 
 Ein **neues Fach** oder eine **neue Datei** in `content/`: in `index.html` als `<script>` eintragen und in `sw.js` in der Liste `DATEIEN` ergänzen. Bei Änderungen an `sw.js` die Versionsnummer `CACHE` hochzählen.
 
+## Vokabeln (Französisch)
+
+Die Wortlisten stehen in `content/vokabeln-fr.js` (abgetippt aus der Liste des mots von À plus! 2, S. 174–199).
+Jede Gruppe wird mit `addVokabeln({ id, kapitel, titel, seite, woerter: [["le pont", "die Brücke"], …] })` angemeldet;
+`js/vokabeln.js` baut daraus automatisch einen Test: erst Französisch → Deutsch ankreuzen, dann Deutsch → Französisch schreiben
+(Nomen mit Artikel, fehlender Akzent zählt halb). Pro Runde kommen 10 zufällige Wörter dran.
+Ein `*` vor dem französischen Wort heißt: nur ankreuzen. Wörter in einer Gruppe nicht umsortieren, neue nur hinten anhängen.
+
 ## Tests prüfen
 
 ```bash

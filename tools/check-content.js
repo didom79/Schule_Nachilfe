@@ -10,6 +10,7 @@ var ctx = { console: console };
 ctx.window = ctx;
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(root, "js/registry.js"), "utf8"), ctx);
+vm.runInContext(fs.readFileSync(path.join(root, "js/vokabeln.js"), "utf8"), ctx);
 
 var html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 var sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");

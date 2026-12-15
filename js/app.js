@@ -70,7 +70,8 @@
       .replace(/[–—−]/g, "-")
       .replace(/\s+/g, " ")
       .trim()
-      .replace(/[.!]+$/, "")
+      .replace(/\s+([?!:;])/g, "$1")
+      .replace(/[.!?]+$/, "")
       .trim();
     if (ohneLeerzeichen) t = t.replace(/\s/g, "").replace(/,/g, ".");
     return grossKlein ? t : t.toLowerCase();
@@ -79,6 +80,21 @@
   function ohneAkzente(text) {
     return text.normalize("NFD").replace(/[̀-ͯ]/g, "");
   }
+
+  // Welche Buchstaben mit Akzent fehlen oder falsch sind (z. B. "é, ç")
+  function akzentHinweis(eingabe, loesung) {
+    var a = normalisiere(eingabe, false).normalize("NFC");
+    var b = normalisiere(loesung, false).normalize("NFC");
+    if (a.length !== b.length) return "";
+    var fehlt = [];
+    for (var i = 0; i < b.length; i++) {
+      if (a[i] !== b[i] && fehlt.indexOf(b[i]) === -1) fehlt.push(b[i]);
+    }
+    return fehlt.join(", ");
+  }
+
+  // Zahl mit halben Punkten, z. B. 7,5
+  function zahlDe(n) { return String(Math.round(n * 2) / 2).replace(".", ","); }
 
   // Ergebnis: { status: "richtig" | "akzent" | "falsch", loesung: "..." }
   function pruefe(frage, eingabe) {
@@ -112,7 +128,7 @@
     // Nur Akzente falsch?
     for (var j = 0; j < antworten.length; j++) {
       if (ohneAkzente(normalisiere(antworten[j], false, ol)) === ohneAkzente(normalisiere(eingabe, false, ol))) {
-        return { status: "akzent", loesung: antworten[0] };
+        return { status: "akzent", loesung: antworten[j], akzente: akzentHinweis(eingabe, antworten[j]) };
       }
     }
     return { status: "falsch", loesung: antworten[0] };
@@ -327,7 +343,14 @@
     var html = '<nav class="crumbs no-print"><a href="#/">Fächer</a> › <a href="#/fach/' + f.id + '">' + esc(f.name) + "</a> › Spickzettel</nav>" +
       '<div class="spick"><h1>Spickzettel: ' + esc(t.titel) + "</h1>" +
       '<p class="spick-meta">' + esc(f.name) + " · " + quelleBadge(t.quelle, t.quellenangabe) + "</p>";
-    (t.spickzettel || []).forEach(function (block) {
+    if (t.woerter) {
+      html += '<section class="spick-block"><h2>Alle Wörter (' + t.woerter.length + ')</h2><table class="wortliste"><tbody>' +
+        t.woerter.map(function (w) {
+          return '<tr><td lang="fr"><strong>' + esc(w.fr) + "</strong></td><td>" + esc(w.de) + "</td>" +
+            '<td class="no-print">' + (kannSprechen ? '<button type="button" class="vorlesen" data-sprich="' + esc(window.Vokabeln.sprechText(w.fr)) + '" aria-label="Anhören">🔊</button>' : "") + "</td></tr>";
+        }).join("") + "</tbody></table></section>";
+    }
+    (t.woerter ? [] : t.spickzettel || []).forEach(function (block) {
       html += '<section class="spick-block"><h2>' + esc(block.titel) + "</h2><ul>" +
         block.punkte.map(function (p) { return "<li>" + p + "</li>"; }).join("") + "</ul></section>";
     });
@@ -469,13 +492,22 @@
   function starteQuiz(testId, nurIndizes) {
     var t = findTest(testId);
     if (!t) { app.innerHTML = seiteNichtGefunden(); return; }
-    var indizes = nurIndizes || t.fragen.map(function (_, i) { return i; });
+    var indizes = nurIndizes || (t.vokabeln ? vokabelRunde(t) : t.fragen.map(function (_, i) { return i; }));
     neuesQuiz({
       test: t,
       fragen: indizes.map(function (i) { return { test: t, idx: i }; }),
       fehlerRunde: !!nurIndizes,
       wiederholung: !!nurIndizes || !!ladeFortschritt()[testId]
     });
+  }
+
+  // Vokabeltest: zufällige Wörter, erst alle ankreuzen, dann alle schreiben
+  function vokabelRunde(t) {
+    var n = t.vokabeln.anzahl;
+    var alle = [];
+    for (var i = 0; i < n; i++) alle.push(i);
+    var wahl = shuffle(alle).slice(0, t.vokabeln.runde || 10);
+    return wahl.concat(shuffle(wahl).map(function (i) { return n + i; }));
   }
 
   function starteFehlerQuiz(fachId) {
@@ -529,6 +561,7 @@
 
   // Was vorgelesen wird: vorher = Aufgabe, nachher = Lösung bzw. vollständiger Satz
   function vorleseTexte(q) {
+    if (q.vorlesen) return q.vorlesen;
     var loesung = loesungRoh(q);
     if (/_{2,}/.test(q.frage)) {
       var satz = nurText(q.frage);
@@ -683,8 +716,10 @@
       window.Effekte.ton("richtig");
     } else if (ergebnis.status === "akzent") {
       quiz.falsch.push(item);
+      quiz.richtig += 0.5;
       window.Effekte.ton("falsch");
-      kopf = '<p class="fast">🟡 Fast! Achte auf Akzente und Sonderzeichen (é, è, ç, ä, ö …). Richtig geschrieben: <strong>' + loesungText + "</strong></p>";
+      kopf = '<p class="fast">🟡 Fast! ' + (ergebnis.akzente ? "Akzent fehlt oder ist falsch: <strong>" + esc(ergebnis.akzente) + "</strong>. " : "Achte auf Akzente und Sonderzeichen (é, è, ç, ä, ö …). ") +
+        "Richtig geschrieben: <strong>" + loesungText + '</strong> <span class="xp-plus">zählt halb</span></p>';
     } else if (ergebnis.status === "gross") {
       quiz.falsch.push(item);
       window.Effekte.ton("falsch");
@@ -751,6 +786,7 @@
     var t = quiz.test;
     var gesamt = quiz.fragen.length;
     var prozent = Math.round((quiz.richtig / gesamt) * 100);
+    var vokabelTest = t && t.vokabeln && !quiz.fehlerRunde;
     var vollerTest = !quiz.fehlerRunde;
     var schonGemacht = quiz.wiederholung;
     if (vollerTest) speichereErgebnis(t.id, quiz.richtig, gesamt);
@@ -770,7 +806,7 @@
       "Nicht schlimm. Lies die Regeln und versuch es nochmal. 🙂";
 
     var html = crumbsQuiz("Ergebnis") +
-      '<section class="card ergebnis"><h1>' + quiz.richtig + " von " + gesamt + " richtig (" + prozent + " %)</h1>" +
+      '<section class="card ergebnis"><h1>' + zahlDe(quiz.richtig) + " von " + gesamt + " richtig (" + prozent + " %)</h1>" +
       "<p>" + lob + "</p>" +
       (quiz.meineFehlerRunde ? '<p class="hinweis">Fehler-Training: ' + quiz.ausgebuegelt + (quiz.ausgebuegelt === 1 ? " Frage" : " Fragen") +
         " ausgebügelt. Noch " + meineFehler(z).length + " in „Meine Fehler“.</p>"
@@ -793,7 +829,7 @@
     } else {
       var f = fach(t.fach);
       html += (quiz.falsch.length ? '<button class="btn" id="fehler-btn">Nur Fehler wiederholen</button>' : "") +
-        '<button class="btn btn-ghost" id="nochmal-btn">Ganzen Test nochmal</button>' +
+        '<button class="btn btn-ghost" id="nochmal-btn">' + (vokabelTest ? "Neue Runde mit anderen Wörtern" : "Ganzen Test nochmal") + "</button>" +
         '<a class="btn btn-ghost" href="#/spick/' + esc(t.id) + '">Spickzettel</a>' +
         '<a class="btn btn-ghost" href="#/fach/' + f.id + '">Zurück zum Fach</a>';
     }
@@ -1082,9 +1118,9 @@
     function abs(p) { return new URL(p, location.href).href; }
     var worker = null;
     var nr = 0;
-    status("Texterkennung wird geladen … (beim ersten Mal ca. 5 MB, danach geht es ohne Internet)", 0);
+    status("Texterkennung wird geladen … (beim ersten Mal ca. 6 MB, danach geht es ohne Internet)", 0);
     return ladeTesseract().then(function (T) {
-      return T.createWorker(["deu", "eng"], 1, {
+      return T.createWorker(["deu", "eng", "fra"], 1, {
         workerPath: abs("vendor/tesseract/worker.min.js"),
         corePath: abs("vendor/tesseract/core"),
         langPath: abs("vendor/tesseract/lang"),
@@ -1360,6 +1396,12 @@
     if (q.meineFehlerRunde) starteFehlerQuiz(q.fach);
     else starteQuiz(q.test.id);
   }
+
+  // 🔊 in der Wortliste
+  app.addEventListener("click", function (ev) {
+    var b = ev.target.closest ? ev.target.closest("[data-sprich]") : null;
+    if (b) sprich(b.getAttribute("data-sprich"), "fr");
+  });
 
   // Klicks und Häkchen auf den neuen Seiten
   app.addEventListener("click", function (ev) {
