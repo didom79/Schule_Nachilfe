@@ -8,12 +8,21 @@
  *    (Wörter mit * vorne werden auch hier nur angekreuzt)
  * Eine Runde nimmt bis zu RUNDE Wörter zufällig (siehe starteQuiz in js/app.js).
  * Die Reihenfolge der Wörter in einer Gruppe nicht umsortieren: "Meine Fehler" merkt sich die Nummer der Frage.
+ *
+ * Englisch (15.12.2026): addVokabeln({ sprache: "en", ... }) – gleicher Ablauf, ohne Artikel-Pflicht.
+ * "to" vor Verben darf man weglassen, "sb./sth." auch; "colour / color" heißt: beide Schreibweisen gelten.
+ * Optional: quelle/quellenangabe überschreiben (z. B. Wortliste vom Lehrer).
  */
 (function (root) {
   "use strict";
 
   var RUNDE = 10;
-  var POOL = []; // alle deutschen Bedeutungen, für Ablenker in kleinen Gruppen
+  var POOL = {}; // je Sprache alle deutschen Bedeutungen, für Ablenker in kleinen Gruppen
+
+  var SPRACHEN = {
+    fr: { name: "Französisch", lang: "fr", testPrefix: "franz-vok-", fach: "franzoesisch", buch: "À plus! 2, Liste des mots, S. " },
+    en: { name: "Englisch", lang: "en", testPrefix: "engl-vok-", fach: "englisch", buch: "English G Access 4, Vocabulary, S. " }
+  };
 
   function esc(text) {
     return String(text).replace(/[&<>"']/g, function (c) {
@@ -36,6 +45,7 @@
 
   function sauber(text) {
     return String(text)
+      .replace(/\s*\b(sb\.|sth\.)\/(sb\.|sth\.)/g, " ")
       .replace(/\s*\([^)]*\)/g, "")
       .replace(/\s*\+\s*(Infinitiv|Jahreszahl)/g, "")
       .replace(/…/g, " ")
@@ -98,6 +108,29 @@
     return liste;
   }
 
+  // Englisch: "to" vor Verben und sb./sth. dürfen fehlen; "a / b" = beide gelten
+  function antwortenVonEn(en) {
+    var liste = [];
+    function add(v) {
+      v = String(v).replace(/\s+/g, " ").trim();
+      if (v && liste.indexOf(v) === -1) liste.push(v);
+    }
+    var basis = sauber(en);
+    if (basis.indexOf(" / ") !== -1) basis.split(" / ").forEach(add);
+    else add(basis);
+    liste.slice().forEach(function (v) {
+      var ohne = v.replace(/(^|\s)(sb\.|sth\.|sb\.'s)(?=\s|$)/g, " ").replace(/\s+/g, " ").trim();
+      if (ohne !== v) add(ohne);
+    });
+    liste.slice().forEach(function (v) {
+      if (/^to /.test(v)) add(v.replace(/^to /, ""));
+      var m = v.match(/^(?:to )?(\w+), (\w+), (\w+)$/); // to shoot, shot, shot → auch nur "shoot"
+      if (m) { add(m[1]); add("to " + m[1]); }
+    });
+    liste.slice().forEach(function (v) { if (/\.\.\./.test(v)) add(v.replace(/\s*\.\.\.\s*/g, " ")); });
+    return liste;
+  }
+
   function ablenker(richtig, kandidaten, rnd, anzahl) {
     var gewaehlt = [];
     var pool = kandidaten.filter(function (k, i) { return k !== richtig && kandidaten.indexOf(k) === i; });
@@ -117,6 +150,9 @@
   }
 
   root.addVokabeln = function (gruppe) {
+    var sp = SPRACHEN[gruppe.sprache || "fr"];
+    var en = sp.lang === "en";
+    if (!POOL[sp.lang]) POOL[sp.lang] = [];
     var rnd = zufall(gruppe.id);
     var woerter = gruppe.woerter.map(function (w) {
       var nurAuswahl = w[0].charAt(0) === "*";
@@ -126,66 +162,74 @@
     var frListe = woerter.map(function (w) { return w.fr; });
     var fragen = [];
 
-    // Teil 1: Französisch → Deutsch ankreuzen
+    // Teil 1: Fremdsprache → Deutsch ankreuzen
     woerter.forEach(function (w) {
       var falsche = ablenker(w.de, deListe, rnd, 3);
-      if (falsche.length < 3) falsche = falsche.concat(ablenker(w.de, POOL.filter(function (p) { return falsche.indexOf(p) === -1; }), rnd, 3 - falsche.length));
+      if (falsche.length < 3) falsche = falsche.concat(ablenker(w.de, POOL[sp.lang].filter(function (p) { return falsche.indexOf(p) === -1; }), rnd, 3 - falsche.length));
       var m = mische(esc(w.de), falsche.map(esc), rnd);
       fragen.push({
-        typ: "auswahl", sprache: "fr",
-        frage: 'Was heißt <b lang="fr">' + esc(w.fr) + "</b>?",
+        typ: "auswahl", sprache: sp.lang,
+        frage: 'Was heißt <b lang="' + sp.lang + '">' + esc(w.fr) + "</b>?",
         optionen: m.optionen, richtig: m.richtig, regel: 0,
-        erklaerung: '<span lang="fr">' + esc(w.fr) + "</span> = " + esc(w.de),
+        erklaerung: '<span lang="' + sp.lang + '">' + esc(w.fr) + "</span> = " + esc(w.de),
         vorlesen: { vorher: sprechText(w.fr), nachher: null }
       });
     });
 
-    // Teil 2: Deutsch → Französisch schreiben
+    // Teil 2: Deutsch → Fremdsprache schreiben
     woerter.forEach(function (w) {
-      var nomen = istNomen(w.fr);
+      var nomen = !en && istNomen(w.fr);
       if (w.nurAuswahl) {
         var m = mische(esc(w.fr), ablenker(w.fr, frListe, rnd, 3).map(esc), rnd);
         fragen.push({
-          typ: "auswahl", sprache: "fr",
-          frage: "Wie heißt <b>" + esc(w.de) + "</b> auf Französisch?",
+          typ: "auswahl", sprache: sp.lang,
+          frage: "Wie heißt <b>" + esc(w.de) + "</b> auf " + sp.name + "?",
           optionen: m.optionen, richtig: m.richtig, regel: 1,
-          erklaerung: esc(w.de) + ' = <span lang="fr">' + esc(w.fr) + "</span>",
+          erklaerung: esc(w.de) + ' = <span lang="' + sp.lang + '">' + esc(w.fr) + "</span>",
           vorlesen: { vorher: null, nachher: sprechText(w.fr) }
         });
         return;
       }
       fragen.push({
-        typ: "eingabe", sprache: "fr",
-        frage: "Wie heißt <b>" + esc(w.de) + "</b> auf Französisch?" + (nomen ? " <i>(mit Artikel)</i>" : ""),
-        antworten: antwortenVon(w.fr), regel: nomen ? 2 : 1,
+        typ: "eingabe", sprache: sp.lang,
+        frage: "Wie heißt <b>" + esc(w.de) + "</b> auf " + sp.name + "?" + (nomen ? " <i>(mit Artikel)</i>" : ""),
+        antworten: en ? antwortenVonEn(w.fr) : antwortenVon(w.fr), regel: nomen ? 2 : 1,
         anzeige: w.fr,
-        erklaerung: esc(w.de) + ' = <span lang="fr">' + esc(w.fr) + "</span>",
+        erklaerung: esc(w.de) + ' = <span lang="' + sp.lang + '">' + esc(w.fr) + "</span>",
         vorlesen: { vorher: null, nachher: sprechText(w.fr) }
       });
     });
 
-    POOL = POOL.concat(deListe);
+    POOL[sp.lang] = POOL[sp.lang].concat(deListe);
+
+    var regelnEn = [
+      { titel: "Aufwärmen: ankreuzen", text: "Zuerst siehst du das englische Wort und kreuzt die deutsche Bedeutung an. Tipp: Drück auf 🔊 und sprich das Wort laut mit." },
+      { titel: "Selbst schreiben", text: "Dann schreibst du das englische Wort selbst. Achte auf die Rechtschreibung. „to“ vor Verben und „sb./sth.“ darfst du weglassen." },
+      { titel: "Britisch oder amerikanisch", text: "Wo es zwei Schreibweisen gibt (jewellery / jewelry), zählen beide. Im Buch steht BE für britisches und AE für amerikanisches Englisch." }
+    ];
+    var regelnFr = [
+      { titel: "Aufwärmen: ankreuzen", text: "Zuerst siehst du das französische Wort und kreuzt die deutsche Bedeutung an. Tipp: Drück auf 🔊 und sprich das Wort laut mit." },
+      { titel: "Selbst schreiben", text: "Dann schreibst du das französische Wort selbst. Akzente zählen: Fehlt nur ein Akzent, gibt es die Hälfte. Die Knöpfe unter dem Feld helfen dir bei é, è, ç …" },
+      { titel: "Nomen immer mit Artikel lernen", text: "Bei Nomen schreibst du den Artikel dazu (le/la/l'/un/une). Das Geschlecht musst du in der Klassenarbeit wissen. Im Buch: blau = männlich, rot = weiblich." }
+    ];
 
     root.addTest({
-      id: "franz-vok-" + gruppe.id.replace(/^fr-/, ""),
-      fach: "franzoesisch",
+      id: sp.testPrefix + gruppe.id.replace(/^(fr|en)-/, ""),
+      fach: sp.fach,
       titel: "Vokabeln: " + gruppe.titel,
-      beschreibung: woerter.length + " Wörter. Pro Runde " + Math.min(RUNDE, woerter.length) + " Wörter: erst ankreuzen, dann selbst schreiben.",
-      quelle: "buch",
-      quellenangabe: "À plus! 2, Liste des mots, S. " + gruppe.seite,
+      beschreibung: (gruppe.beschreibung ? gruppe.beschreibung + " " : "") + woerter.length + " Wörter. Pro Runde " + Math.min(RUNDE, woerter.length) + " Wörter: erst ankreuzen, dann selbst schreiben.",
+      quelle: gruppe.quelle || "buch",
+      quellenangabe: gruppe.quellenangabe || sp.buch + gruppe.seite,
       kapitel: gruppe.kapitel,
       art: "uebung",
       vokabeln: { anzahl: woerter.length, runde: RUNDE },
       woerter: woerter,
-      regeln: [
-        { titel: "Aufwärmen: ankreuzen", text: "Zuerst siehst du das französische Wort und kreuzt die deutsche Bedeutung an. Tipp: Drück auf 🔊 und sprich das Wort laut mit." },
-        { titel: "Selbst schreiben", text: "Dann schreibst du das französische Wort selbst. Akzente zählen: Fehlt nur ein Akzent, gibt es die Hälfte. Die Knöpfe unter dem Feld helfen dir bei é, è, ç …" },
-        { titel: "Nomen immer mit Artikel lernen", text: "Bei Nomen schreibst du den Artikel dazu (le/la/l'/un/une). Das Geschlecht musst du in der Klassenarbeit wissen. Im Buch: blau = männlich, rot = weiblich." }
-      ],
-      spickzettel: [{ titel: "Alle Wörter", punkte: woerter.map(function (w) { return '<span lang="fr">' + esc(w.fr) + "</span> – " + esc(w.de); }) }],
+      sprache: sp.lang,
+      regeln: en ? regelnEn : regelnFr,
+      spickzettel: [{ titel: "Alle Wörter", punkte: woerter.map(function (w) { return '<span lang="' + sp.lang + '">' + esc(w.fr) + "</span> – " + esc(w.de); }) }],
       fragen: fragen
     });
   };
 
-  root.Vokabeln = { antwortenVon: antwortenVon, sprechText: sprechText, istNomen: istNomen, RUNDE: RUNDE };
+  root.Vokabeln = { antwortenVon: antwortenVon, antwortenVonEn: antwortenVonEn, sprechText: sprechText, istNomen: istNomen, RUNDE: RUNDE };
 })(typeof window !== "undefined" ? window : this);

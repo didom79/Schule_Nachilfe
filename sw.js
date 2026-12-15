@@ -4,7 +4,7 @@
  * und ohne Internet läuft die zuletzt geladene Version weiter.
  * Bei neuen Dateien in content/ die Liste unten ergänzen und CACHE hochzählen.
  */
-var CACHE = "lernseite-v5";
+var CACHE = "lernseite-v6";
 var DATEIEN = [
   "./",
   "index.html",
@@ -15,16 +15,19 @@ var DATEIEN = [
   "js/vokabeln.js",
   "js/erkennung.js",
   "js/plan.js",
+  "js/teilen.js",
   "js/app.js",
   "content/mathe.js",
   "content/franzoesisch.js",
   "content/vokabeln-fr.js",
+  "content/vokabeln-en.js",
   "content/deutsch.js",
   "content/englisch.js",
   "content/biologie.js",
   "content/chemie.js",
   "content/kapitel.js",
   "content/bauplaene.js",
+  "content/englisch-unit2.js",
   "manifest.webmanifest",
   "icons/icon.svg",
   "icons/icon-192.png",

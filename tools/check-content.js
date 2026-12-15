@@ -29,7 +29,7 @@ ctx.TESTS.forEach(function (t) {
   if (ids[t.id]) fehler.push(wo + ": ID doppelt");
   ids[t.id] = true;
   if (faecher.indexOf(t.fach) === -1) fehler.push(wo + ": unbekanntes Fach " + t.fach);
-  if (["buch", "ergaenzt"].indexOf(t.quelle) === -1) fehler.push(wo + ': quelle muss "buch" oder "ergaenzt" sein');
+  if (["buch", "ergaenzt", "lehrer"].indexOf(t.quelle) === -1) fehler.push(wo + ': quelle muss "buch", "lehrer" oder "ergaenzt" sein');
   if (t.quelle === "buch" && !t.quellenangabe) fehler.push(wo + ": quelle buch ohne quellenangabe");
   if (!t.titel) fehler.push(wo + ": titel fehlt");
   if (!t.fragen || !t.fragen.length) fehler.push(wo + ": keine Fragen");
@@ -82,8 +82,19 @@ ctx.TESTS.forEach(function (t) {
   if (ids[bp.id]) fehler.push(wo + ": ID doppelt");
   ids[bp.id] = true;
   if (bp.kapitel && kapitelIds[bp.kapitel] !== bp.fach) fehler.push(wo + ": kapitel passt nicht zum Fach");
-  if (["buch", "ergaenzt"].indexOf(bp.quelle) === -1) fehler.push(wo + ": quelle fehlt");
+  if (["buch", "ergaenzt", "lehrer"].indexOf(bp.quelle) === -1) fehler.push(wo + ": quelle fehlt");
+  if (bp.uebung && !ctx.TESTS.some(function (t) { return t.id === bp.uebung; })) fehler.push(wo + ": uebung " + bp.uebung + " gibt es nicht");
   if (!bp.schritte || !bp.schritte.length || !bp.checkliste || !bp.checkliste.length) fehler.push(wo + ": schritte/checkliste fehlen");
+});
+
+(ctx.LEHRERPLAENE || []).forEach(function (lp) {
+  var wo = "Lehrer-Plan " + lp.id;
+  if (faecher.indexOf(lp.fach) === -1) fehler.push(wo + ": unbekanntes Fach");
+  (lp.teile || []).forEach(function (teil) {
+    (teil.ids || []).forEach(function (id) {
+      if (!ids[id]) fehler.push(wo + ", " + teil.titel + ": " + id + " gibt es nicht");
+    });
+  });
 });
 
 if (fehler.length) {
