@@ -8,6 +8,8 @@ Fächer: Mathematik, Französisch (À plus! 2, Cornelsen), Deutsch, Englisch, Bi
 - Bei Französisch: Sonderzeichen-Tasten (é, è, ç …) und Hinweis „Fast! Achte auf die Akzente“
 - Am Ende: Ergebnis, Fehlerliste und „Nur Fehler wiederholen“
 - Bestes Ergebnis pro Test wird auf dem Gerät gespeichert (kein Konto nötig)
+- **Motivation:** XP-Punkte und 9 Level (Anfänger bis Legende), Lern-Serie mit einem Joker pro Woche, 7 Abzeichen, Konfetti bei 100 %
+- **Einstellungen:** Name für die Begrüßung, Lieblingsfarbe, Hell/Dunkel (oder wie das Gerät), Töne an/aus
 - Kennzeichnung der Herkunft: **„Aus dem Buch“** (mit Seitenangabe) oder **„Ergänzt (nicht aus dem Buch)“**
 - Läuft als **installierbare App (PWA)** auf Handy, Tablet und PC und funktioniert danach auch offline
 
@@ -43,6 +45,8 @@ index.html              Startseite, lädt alle Dateien
 css/style.css           Aussehen
 js/registry.js          Liste der Fächer + addTest()
 js/app.js               Quiz-Logik, Seiten, Fortschritt, PWA
+js/spiel.js             Punkte, Level, Lern-Serie, Abzeichen, Einstellungen
+js/effekte.js           Konfetti und Töne
 content/<fach>.js       Die Tests, eine Datei pro Fach
 manifest.webmanifest    App-Name und Symbole (PWA)
 sw.js                   Offline-Speicher (Service Worker)
@@ -103,3 +107,9 @@ node tools/check-content.js
 ```
 
 Prüft alle Tests auf fehlende Felder, doppelte IDs und ungültige Antworten.
+
+Die Regeln für Punkte, Level, Lern-Serie und Abzeichen prüfen:
+
+```bash
+node tools/check-spiel.js
+```
