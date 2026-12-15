@@ -60,6 +60,31 @@ ctx.TESTS.forEach(function (t) {
   });
 });
 
+// Kapitel, Art und Baupläne
+var kapitelIds = {};
+Object.keys(ctx.KAPITEL || {}).forEach(function (fid) {
+  if (faecher.indexOf(fid) === -1) fehler.push("KAPITEL: unbekanntes Fach " + fid);
+  var b = ctx.KAPITEL[fid];
+  (b.kapitel || []).forEach(function (k) {
+    if (kapitelIds[k.id]) fehler.push("Kapitel " + k.id + ": ID doppelt");
+    kapitelIds[k.id] = fid;
+    if (!k.titel) fehler.push("Kapitel " + k.id + ": titel fehlt");
+  });
+  if (b.aktuell && kapitelIds[b.aktuell] !== fid) fehler.push("KAPITEL." + fid + ".aktuell zeigt auf kein Kapitel des Fachs");
+});
+ctx.TESTS.forEach(function (t) {
+  if (t.kapitel && kapitelIds[t.kapitel] !== t.fach) fehler.push("Test " + t.id + ": kapitel " + t.kapitel + " gibt es in " + t.fach + " nicht");
+  if (t.art && ["uebung", "klassenarbeit"].indexOf(t.art) === -1) fehler.push("Test " + t.id + ': art muss "uebung" oder "klassenarbeit" sein');
+});
+(ctx.BAUPLAENE || []).forEach(function (bp) {
+  var wo = "Bauplan " + bp.id;
+  if (ids[bp.id]) fehler.push(wo + ": ID doppelt");
+  ids[bp.id] = true;
+  if (bp.kapitel && kapitelIds[bp.kapitel] !== bp.fach) fehler.push(wo + ": kapitel passt nicht zum Fach");
+  if (["buch", "ergaenzt"].indexOf(bp.quelle) === -1) fehler.push(wo + ": quelle fehlt");
+  if (!bp.schritte || !bp.schritte.length || !bp.checkliste || !bp.checkliste.length) fehler.push(wo + ": schritte/checkliste fehlen");
+});
+
 if (fehler.length) {
   console.error(fehler.length + " Problem(e):\n- " + fehler.join("\n- "));
   process.exit(1);

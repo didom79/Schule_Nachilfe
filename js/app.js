@@ -163,6 +163,7 @@
       '<strong class="stat-wert">🏅 ' + anzahlAbz + " / " + window.Spiel.ABZEICHEN.length + "</strong>" +
       "<p>Alle ansehen →</p></a>" +
       "</section>" +
+      weiterKarte() + arbeitenStart() +
       fehlerBanner(meineFehler(z).length) +
       '<h2 class="abschnitt">Fächer</h2><section class="grid">';
     window.FAECHER.forEach(function (f) {
@@ -178,6 +179,12 @@
     });
     html += "</section>";
     return html;
+  }
+
+  function arbeitenStart() {
+    var liste = window.Plan.kommendeArbeiten(window.Plan.laden(), new Date()).slice(0, 3);
+    if (!liste.length) return "";
+    return '<h2 class="abschnitt">Klassenarbeiten</h2><div class="arbeiten">' + liste.map(arbeitKarte).join("") + "</div>";
   }
 
   function fehlerBanner(n) {
@@ -288,42 +295,6 @@
     box.innerHTML = '<a class="chip' + (st.heuteGeuebt ? " chip-an" : "") + '" href="#/erfolge" title="Lern-Serie">🔥 ' + st.tage + "</a>" +
       '<a class="chip" href="#/erfolge" title="Level ' + lv.nr + ": " + esc(lv.name) + '">⭐ ' + lv.xp + "</a>" +
       '<a class="chip chip-icon" href="#/einstellungen" aria-label="Einstellungen">⚙️</a>';
-  }
-
-  function seiteFach(fachId) {
-    var f = fach(fachId);
-    if (!f) return seiteNichtGefunden();
-    var fortschritt = ladeFortschritt();
-    var tests = testsVon(fachId);
-    var html = '<nav class="crumbs"><a href="#/">Fächer</a> › ' + esc(f.name) + "</nav>" +
-      '<h1 class="fach-titel" style="--fach:' + f.farbe + '">' + f.icon + " " + esc(f.name) + "</h1>"
-    var offen = meineFehler().filter(function (x) { return x.test.fach === fachId; }).length;
-    if (offen) {
-      html += '<a class="card fehler-banner" href="#/fehler/ueben/' + f.id + '"><span class="abz-icon" aria-hidden="true">🛠️</span>' +
-        "<span><strong>" + offen + (offen === 1 ? " Frage" : " Fragen") + " aus " + esc(f.name) + " in „Meine Fehler“</strong>" +
-        "<small>Jetzt üben →</small></span></a>";
-    }
-    if (!tests.length) {
-      html += '<p class="leer">Hier gibt es noch keine Tests. Schick ein Foto von Buchseite, Checkliste oder Arbeitsblatt, dann kommt ein Test dazu.</p>';
-      return html;
-    }
-    html += '<ul class="test-liste">';
-    tests.forEach(function (t) {
-      var p = fortschritt[t.id];
-      html += '<li class="card test-card">' +
-        "<div><h2>" + esc(t.titel) + "</h2>" +
-        "<p>" + esc(t.beschreibung || "") + "</p>" +
-        quelleBadge(t.quelle, t.quellenangabe) +
-        (p ? ' <span class="badge badge-score">Bestes Ergebnis: ' + p.best + " %</span>" : "") +
-        "</div>" +
-        '<div class="actions">' +
-        '<a class="btn" href="#/test/' + esc(t.id) + '">Test starten</a>' +
-        '<a class="btn btn-ghost" href="#/regeln/' + esc(t.id) + '">Regeln</a>' +
-        '<a class="btn btn-ghost" href="#/spick/' + esc(t.id) + '">Spickzettel</a>' +
-        "</div></li>";
-    });
-    html += "</ul>";
-    return html;
   }
 
   function regelnHtml(t) {
@@ -521,7 +492,7 @@
   }
 
   function neuesQuiz(daten) {
-    quiz = Object.assign({ pos: 0, richtig: 0, falsch: [], beantwortet: false, optionen: null, ausgebuegelt: 0 }, daten);
+    quiz = Object.assign({ pos: 0, richtig: 0, falsch: [], beantwortet: false, optionen: null, ausgebuegelt: 0, hash: location.hash }, daten);
     zeigeFrage();
   }
 
@@ -612,6 +583,7 @@
       '<p class="zaehler">Frage ' + (quiz.pos + 1) + " von " + quiz.fragen.length +
       (quiz.meineFehlerRunde ? " · " + f.icon + " " + esc(f.name) + ": " + esc(t.titel) : "") +
       (q.quelle && q.quelle !== t.quelle ? " · " + quelleBadge(q.quelle, q.quellenangabe) : "") + "</p>" +
+      (quiz.fortgesetzt ? '<p class="weiter-hinweis">▶️ Du machst da weiter, wo du aufgehört hast. <button type="button" class="link-btn" id="vonvorn-btn">↺ Von vorn anfangen</button></p>' : "") +
       '<form class="card frage" id="frage-form" autocomplete="off">' +
       '<div class="frage-kopf"><h2 class="frage-text">' + q.frage + "</h2>" +
       (lesen.vorher ? lautsprecher("vorlesen-frage", "Vorlesen") : "") + "</div>";
@@ -644,6 +616,10 @@
       "</form>";
 
     app.innerHTML = html;
+    quiz.fortgesetzt = false;
+    merkeQuiz(0);
+    var vonVornBtn = document.getElementById("vonvorn-btn");
+    if (vonVornBtn) vonVornBtn.addEventListener("click", vonVorn);
 
     var form = document.getElementById("frage-form");
     form.addEventListener("submit", function (ev) {
@@ -751,6 +727,8 @@
       });
     }
 
+    merkeQuiz(1);
+
     var btn = document.getElementById("pruefen-btn");
     btn.textContent = quiz.pos + 1 < quiz.fragen.length ? "Weiter →" : "Ergebnis ansehen";
     btn.focus();
@@ -776,6 +754,7 @@
     var vollerTest = !quiz.fehlerRunde;
     var schonGemacht = quiz.wiederholung;
     if (vollerTest) speichereErgebnis(t.id, quiz.richtig, gesamt);
+    if (quiz.hash) window.Plan.setzeQuizStand(quiz.hash, null);
 
     var z = window.Spiel.laden();
     var belohnung = window.Spiel.testAbgeschlossen(z, {
@@ -861,6 +840,573 @@
     return html + "</div>";
   }
 
+  /* ---------- Kapitel, Hausaufgabe, Klassenarbeit ---------- */
+
+  function buchVon(fachId) { return (window.KAPITEL || {})[fachId] || null; }
+  function kapitelVon(fachId) { var b = buchVon(fachId); return b ? b.kapitel : []; }
+
+  function findKapitel(id) {
+    var K = window.KAPITEL || {};
+    for (var fid in K) {
+      var k = K[fid].kapitel.find(function (x) { return x.id === id; });
+      if (k) return Object.assign({ fach: fid }, k);
+    }
+    return null;
+  }
+
+  function bauplaeneVon(kapId) {
+    return (window.BAUPLAENE || []).filter(function (bp) { return bp.kapitel === kapId; });
+  }
+  function findBauplan(id) {
+    return (window.BAUPLAENE || []).find(function (bp) { return bp.id === id; });
+  }
+  function testsVonKapitel(kapId) {
+    return window.TESTS.filter(function (t) { return t.kapitel === kapId; });
+  }
+
+  function aktuellesKapitel(fachId) {
+    var p = window.Plan.laden();
+    return p.aktuell[fachId] || (buchVon(fachId) || {}).aktuell || null;
+  }
+
+  function findArbeit(id) {
+    return window.Plan.laden().arbeiten.find(function (a) { return a.id === id; });
+  }
+
+  function datumLang(key) {
+    var p = String(key).split("-");
+    var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    try { return d.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" }); }
+    catch (e) { return datumDe(key); }
+  }
+
+  function testKarte(t, p, mitKapitel) {
+    var kap = mitKapitel && t.kapitel ? findKapitel(t.kapitel) : null;
+    return '<li class="card test-card">' +
+      "<div><h2>" + esc(t.titel) + "</h2>" +
+      "<p>" + esc(t.beschreibung || "") + "</p>" +
+      (kap ? '<span class="badge badge-kapitel">Kap. ' + esc(kap.nr) + ": " + esc(kap.titel) + "</span> " : "") +
+      quelleBadge(t.quelle, t.quellenangabe) +
+      (p ? ' <span class="badge badge-score">Bestes Ergebnis: ' + p.best + " %</span>" : "") +
+      "</div>" +
+      '<div class="actions">' +
+      '<a class="btn" href="#/test/' + esc(t.id) + '">Test starten</a>' +
+      '<a class="btn btn-ghost" href="#/regeln/' + esc(t.id) + '">Regeln</a>' +
+      '<a class="btn btn-ghost" href="#/spick/' + esc(t.id) + '">Spickzettel</a>' +
+      "</div></li>";
+  }
+
+  function bauplanKarte(bp) {
+    var hak = (window.Plan.laden().bauplaene[bp.id] || []).length;
+    return '<li class="card test-card bauplan-karte">' +
+      "<div><h2>✍️ " + esc(bp.titel) + "</h2><p>" + esc(bp.ziel) + "</p>" +
+      quelleBadge(bp.quelle, bp.quellenangabe) +
+      ' <span class="badge">Bauplan + Checkliste' + (hak ? " · " + hak + "/" + bp.checkliste.length + " abgehakt" : "") + "</span></div>" +
+      '<div class="actions"><a class="btn" href="#/bauplan/' + esc(bp.id) + '">Bauplan öffnen</a></div></li>';
+  }
+
+  function fachFehlerBanner(f) {
+    var offen = meineFehler().filter(function (x) { return x.test.fach === f.id; }).length;
+    if (!offen) return "";
+    return '<a class="card fehler-banner" href="#/fehler/ueben/' + f.id + '"><span class="abz-icon" aria-hidden="true">🛠️</span>' +
+      "<span><strong>" + offen + (offen === 1 ? " Frage" : " Fragen") + " aus " + esc(f.name) + " in „Meine Fehler“</strong>" +
+      "<small>Jetzt üben →</small></span></a>";
+  }
+
+  function seiteFach(fachId, tab) {
+    var f = fach(fachId);
+    if (!f) return seiteNichtGefunden();
+    var hatKapitel = kapitelVon(fachId).length > 0;
+    if (tab !== "hausaufgabe" && tab !== "klassenarbeit") tab = hatKapitel ? "hausaufgabe" : "klassenarbeit";
+    function reiter(id, titel, unter) {
+      var aktiv = tab === id;
+      return '<a role="tab" aria-selected="' + aktiv + '" class="reiter' + (aktiv ? " aktiv" : "") + '" href="#/fach/' + f.id + "/" + id + '">' +
+        "<strong>" + titel + "</strong><small>" + unter + "</small></a>";
+    }
+    var html = '<nav class="crumbs"><a href="#/">Fächer</a> › ' + esc(f.name) + "</nav>" +
+      '<h1 class="fach-titel" style="--fach:' + f.farbe + '">' + f.icon + " " + esc(f.name) + "</h1>" +
+      '<p class="unterzeile">Was willst du machen?</p>' +
+      '<div class="reiter-leiste" role="tablist" style="--fach:' + f.farbe + '">' +
+      reiter("hausaufgabe", "📝 Hausaufgabe", "Üben zum Kapitel, das gerade dran ist") +
+      reiter("klassenarbeit", "🎯 Klassenarbeit vorbereiten", "Checkliste, Termin und Tests") +
+      "</div>" + fachFehlerBanner(f);
+    html += tab === "hausaufgabe" ? fachHausaufgabe(f) : fachKlassenarbeit(f);
+    return html;
+  }
+
+  function fachHausaufgabe(f) {
+    var buch = buchVon(f.id);
+    if (!buch) {
+      return '<p class="leer">Für ' + esc(f.name) + " fehlt noch das Inhaltsverzeichnis vom Buch. Schick ein Foto davon, " +
+        "dann erscheinen hier alle Kapitel mit Übungen. Bis dahin findest du die Tests unter „Klassenarbeit vorbereiten“.</p>";
+    }
+    var akt = aktuellesKapitel(f.id);
+    var fortschritt = ladeFortschritt();
+    var html = '<p class="unterzeile">📚 ' + esc(buch.buch) + ". Öffne das Kapitel, das ihr gerade im Unterricht habt.</p>" +
+      '<div class="kapitel-liste">';
+    buch.kapitel.forEach(function (k) {
+      var tests = testsVonKapitel(k.id);
+      var bps = bauplaeneVon(k.id);
+      var n = tests.length + bps.length;
+      var istAkt = k.id === akt;
+      html += '<details class="card kapitel' + (istAkt ? " kapitel-aktuell" : "") + '" id="kap-' + esc(k.id) + '"' + (istAkt ? " open" : "") + ">" +
+        '<summary><span class="kap-nr">' + esc(k.nr) + '</span><span class="kap-titel"><strong>' + esc(k.titel) + "</strong>" +
+        "<small>ab S. " + k.seite + " · " + (n ? n + (n === 1 ? " Übung" : " Übungen") : "noch keine Übung") + "</small></span>" +
+        (istAkt ? '<span class="badge badge-aktuell">Gerade dran</span>' : "") + "</summary>" +
+        '<div class="kapitel-inhalt">' +
+        (k.abschnitte && k.abschnitte.length ? '<ul class="abschnitte">' + k.abschnitte.map(function (a) { return "<li>" + esc(a) + "</li>"; }).join("") + "</ul>" : "");
+      if (n) {
+        html += '<ul class="test-liste">' + tests.map(function (t) { return testKarte(t, fortschritt[t.id]); }).join("") +
+          bps.map(bauplanKarte).join("") + "</ul>";
+      } else {
+        html += '<p class="leer klein">Zu diesem Kapitel gibt es noch keine Übung. Schick ein Foto der Buchseiten (ab S. ' + k.seite + "), dann kommt eine dazu.</p>";
+      }
+      if (!istAkt) html += '<button type="button" class="btn btn-ghost btn-small" data-aktuell="' + esc(k.id) + '">📌 Das haben wir gerade</button>';
+      html += "</div></details>";
+    });
+    return html + "</div>";
+  }
+
+  function arbeitKarte(a) {
+    var f = fach(a.fach);
+    var heute = new Date();
+    var tage = window.Plan.tageBis(a.datum, heute);
+    var v = window.Plan.tagesVorschlag(a, window.TESTS, ladeFortschritt(), heute);
+    return '<a class="card arbeit-karte" style="--fach:' + f.farbe + '" href="#/arbeit/' + esc(a.id) + '">' +
+      '<span class="countdown"><strong>' + (tage === 0 ? "Heute" : tage) + "</strong><small>" + (tage === 0 ? "" : tage === 1 ? "Tag" : "Tage") + "</small></span>" +
+      "<span><strong>" + f.icon + " " + esc(a.titel) + " " + window.Plan.countdownText(tage) + "</strong>" +
+      "<small>" + esc(datumLang(a.datum)) +
+      (v ? " · Heute: " + (v.erledigt ? "✓ schon geübt" : esc(v.test.titel)) : " · noch keine Tests zu den Themen") + "</small></span></a>";
+  }
+
+  function fachKlassenarbeit(f) {
+    var plan = window.Plan.laden();
+    var fortschritt = ladeFortschritt();
+    var arbeiten = window.Plan.kommendeArbeiten(plan, new Date()).filter(function (a) { return a.fach === f.id; });
+    var html = "";
+    if (buchVon(f.id)) {
+      html += '<a class="card aktion-karte" href="#/arbeit/neu/' + f.id + '"><span class="abz-icon" aria-hidden="true">📷</span>' +
+        "<span><strong>Checkliste fotografieren</strong><small>Die App erkennt die Themen der Arbeit und schlägt passende Tests vor.</small></span></a>";
+    } else {
+      html += '<p class="hinweis">Checkliste fotografieren geht hier, sobald das Inhaltsverzeichnis für ' + esc(f.name) + " da ist.</p>";
+    }
+    if (arbeiten.length) {
+      html += '<h2 class="abschnitt">Deine Arbeiten</h2><div class="arbeiten">' + arbeiten.map(arbeitKarte).join("") + "</div>";
+    }
+    var tests = testsVon(f.id).slice().sort(function (a, b) { return (a.kapitel || "zz") < (b.kapitel || "zz") ? -1 : 1; });
+    html += '<h2 class="abschnitt">Alle Tests</h2>';
+    if (!tests.length) {
+      return html + '<p class="leer">Hier gibt es noch keine Tests. Schick ein Foto von Buchseite, Checkliste oder Arbeitsblatt, dann kommt ein Test dazu.</p>';
+    }
+    html += '<ul class="test-liste">' + tests.map(function (t) { return testKarte(t, fortschritt[t.id], true); }).join("") + "</ul>";
+    return html;
+  }
+
+  /* ----- Neue Klassenarbeit: Checkliste fotografieren ----- */
+
+  function seiteArbeitNeu(fachId, alt) {
+    var f = fach(fachId);
+    if (!f) return seiteNichtGefunden();
+    var kaps = kapitelVon(fachId);
+    var html = '<nav class="crumbs"><a href="#/">Fächer</a> › <a href="#/fach/' + f.id + '/klassenarbeit">' + esc(f.name) + "</a> › " +
+      (alt ? "Arbeit bearbeiten" : "Neue Klassenarbeit") + "</nav>" +
+      '<h1 class="fach-titel" style="--fach:' + f.farbe + '">' + f.icon + " " + (alt ? "Arbeit bearbeiten" : "Neue Klassenarbeit") + "</h1>";
+    if (!kaps.length) {
+      return html + '<p class="leer">Für ' + esc(f.name) + " fehlt noch das Inhaltsverzeichnis. Schick ein Foto davon, dann geht es hier los.</p>";
+    }
+    var heute = window.Plan.tagKey(new Date());
+    html += '<section class="card schritt"><h2><span class="schritt-nr">1</span> Checkliste fotografieren</h2>' +
+      "<p>Mach ein Foto von der Checkliste für die Arbeit (gern auch mehrere). Die Schrift wird auf deinem Gerät erkannt, das Foto wird nirgends hochgeladen.</p>" +
+      '<label class="btn" for="foto-input">📷 Foto aufnehmen oder auswählen</label>' +
+      '<input id="foto-input" class="unsichtbar" type="file" accept="image/*" multiple>' +
+      '<div id="ocr-status" class="ocr-status" hidden><p id="ocr-meldung">Texterkennung wird geladen …</p>' +
+      '<div class="progress"><div id="ocr-balken" style="width:0%;background:' + f.farbe + '"></div></div></div>' +
+      '<details id="ocr-details"' + (alt && alt.text ? "" : "") + "><summary>Erkannter Text</summary>" +
+      '<p class="klein">Stimmt etwas nicht? Du kannst den Text verbessern oder Themen selbst eintippen.</p>' +
+      '<textarea id="ocr-ergebnis" rows="7" spellcheck="false">' + esc(alt && alt.text ? alt.text : "") + "</textarea>" +
+      '<button type="button" class="btn btn-ghost btn-small" id="abgleich-btn">Themen neu erkennen</button></details></section>' +
+      '<section class="card schritt"><h2><span class="schritt-nr">2</span> Welche Themen kommen dran?</h2>' +
+      '<p id="erkannt-info" class="klein">Ohne Foto geht es auch: Kreuz die Themen einfach an.</p><div class="kapitel-wahl">' +
+      kaps.map(function (k) {
+        var n = testsVonKapitel(k.id).length + bauplaeneVon(k.id).length;
+        var an = alt && alt.kapitel.indexOf(k.id) !== -1;
+        return '<label class="option kapitel-option"><input type="checkbox" name="kap" value="' + esc(k.id) + '"' + (an ? " checked" : "") + ">" +
+          "<span><strong>" + esc(k.nr) + " · " + esc(k.titel) + "</strong>" +
+          '<small>' + (n ? n + (n === 1 ? " Übung" : " Übungen") : "noch kein Test") + '<span class="treffer" id="treffer-' + esc(k.id) + '"></span></small></span></label>';
+      }).join("") + "</div></section>" +
+      '<section class="card schritt"><h2><span class="schritt-nr">3</span> Wann ist die Arbeit?</h2>' +
+      '<div class="felder"><label class="feld">Datum <input type="date" id="arbeit-datum" min="' + heute + '" value="' + esc(alt ? alt.datum : "") + '"></label>' +
+      '<label class="feld">Name <input type="text" id="arbeit-titel" maxlength="40" value="' + esc(alt ? alt.titel : f.name + "-Arbeit") + '"></label></div></section>' +
+      '<div id="arbeit-fehler" class="feedback" aria-live="polite"></div>' +
+      '<div class="actions"><button type="button" class="btn" id="arbeit-speichern">Speichern</button>' +
+      '<a class="btn btn-ghost" href="' + (alt ? "#/arbeit/" + esc(alt.id) : "#/fach/" + f.id + "/klassenarbeit") + '">Abbrechen</a></div>';
+    return html;
+  }
+
+  var tesseractLaden = null;
+  function ladeTesseract() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    if (!tesseractLaden) {
+      tesseractLaden = new Promise(function (ok, nein) {
+        var s = document.createElement("script");
+        s.src = "vendor/tesseract/tesseract.min.js";
+        s.onload = function () { ok(window.Tesseract); };
+        s.onerror = function () { tesseractLaden = null; nein(new Error("Texterkennung konnte nicht geladen werden")); };
+        document.head.appendChild(s);
+      });
+    }
+    return tesseractLaden;
+  }
+
+  // Foto verkleinern (schneller und genauer), als Canvas
+  function fotoAlsCanvas(datei) {
+    return new Promise(function (ok, nein) {
+      var url = URL.createObjectURL(datei);
+      var img = new Image();
+      img.onload = function () {
+        var max = 2200;
+        var f = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        var c = document.createElement("canvas");
+        c.width = Math.round(img.naturalWidth * f);
+        c.height = Math.round(img.naturalHeight * f);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        ok(c);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); nein(new Error("Das Foto konnte nicht geöffnet werden")); };
+      img.src = url;
+    });
+  }
+
+  function erkenneFotos(dateien, status) {
+    function abs(p) { return new URL(p, location.href).href; }
+    var worker = null;
+    var nr = 0;
+    status("Texterkennung wird geladen … (beim ersten Mal ca. 5 MB, danach geht es ohne Internet)", 0);
+    return ladeTesseract().then(function (T) {
+      return T.createWorker(["deu", "eng"], 1, {
+        workerPath: abs("vendor/tesseract/worker.min.js"),
+        corePath: abs("vendor/tesseract/core"),
+        langPath: abs("vendor/tesseract/lang"),
+        logger: function (m) {
+          if (m.status === "recognizing text") {
+            status("Schrift wird erkannt" + (dateien.length > 1 ? " (Foto " + nr + " von " + dateien.length + ")" : "") + " …", m.progress);
+          } else if (typeof m.progress === "number") {
+            status("Texterkennung wird geladen …", m.progress);
+          }
+        }
+      });
+    }).then(function (w) {
+      worker = w;
+      var texte = [];
+      return dateien.reduce(function (kette, datei) {
+        return kette.then(function () {
+          nr++;
+          return fotoAlsCanvas(datei).then(function (c) { return worker.recognize(c); })
+            .then(function (r) { texte.push(r.data.text); });
+        });
+      }, Promise.resolve()).then(function () { return texte.join("\n"); });
+    }).finally(function () {
+      if (worker) worker.terminate();
+    });
+  }
+
+  function verbindeArbeitNeu(fachId, alt) {
+    var kaps = kapitelVon(fachId);
+    if (!kaps.length) return;
+    var input = document.getElementById("foto-input");
+    var statusBox = document.getElementById("ocr-status");
+    var meldung = document.getElementById("ocr-meldung");
+    var balken = document.getElementById("ocr-balken");
+    var textFeld = document.getElementById("ocr-ergebnis");
+    var details = document.getElementById("ocr-details");
+    var info = document.getElementById("erkannt-info");
+
+    var fertig = false;
+    function status(text, anteil) {
+      if (fertig) return;
+      statusBox.hidden = false;
+      meldung.textContent = text;
+      balken.style.width = Math.round((anteil || 0) * 100) + "%";
+    }
+
+    function abgleichen() {
+      var erg = window.Erkennung.abgleichen(textFeld.value, kaps);
+      Array.prototype.forEach.call(document.querySelectorAll(".treffer"), function (s) { s.textContent = ""; });
+      var anzahl = 0;
+      erg.forEach(function (e) {
+        if (!e.vorschlag) return;
+        anzahl++;
+        var cb = document.querySelector('input[name="kap"][value="' + e.kapitel.id + '"]');
+        if (cb) cb.checked = true;
+        var tr = document.getElementById("treffer-" + e.kapitel.id);
+        if (tr) tr.textContent = " · erkannt: " + e.treffer.slice(0, 3).join(", ");
+      });
+      info.textContent = anzahl
+        ? "✅ " + anzahl + (anzahl === 1 ? " Thema" : " Themen") + " erkannt und angekreuzt. Prüf kurz, ob alles stimmt."
+        : "Ich habe kein Kapitel sicher erkannt. Kreuz die Themen bitte selbst an.";
+      info.className = anzahl ? "ok" : "hinweis";
+    }
+
+    input.addEventListener("change", function () {
+      var dateien = Array.prototype.slice.call(input.files || []);
+      if (!dateien.length) return;
+      fertig = false;
+      input.disabled = true;
+      erkenneFotos(dateien, status).then(function (text) {
+        status("Fertig! Text erkannt.", 1);
+        fertig = true;
+        textFeld.value = text.trim();
+        details.open = true;
+        abgleichen();
+      }).catch(function (err) {
+        console.warn("Texterkennung:", err);
+        status("Das hat nicht geklappt (" + (err && err.message ? err.message : "Fehler") + "). Beim ersten Mal braucht die Erkennung Internet. Du kannst die Themen auch selbst ankreuzen.", 0);
+      }).finally(function () {
+        input.disabled = false;
+        input.value = "";
+      });
+    });
+
+    document.getElementById("abgleich-btn").addEventListener("click", abgleichen);
+
+    document.getElementById("arbeit-speichern").addEventListener("click", function () {
+      var fb = document.getElementById("arbeit-fehler");
+      var datum = document.getElementById("arbeit-datum").value;
+      var titel = document.getElementById("arbeit-titel").value.trim() || fach(fachId).name + "-Arbeit";
+      var gewaehlt = Array.prototype.map.call(document.querySelectorAll('input[name="kap"]:checked'), function (c) { return c.value; });
+      if (!gewaehlt.length) { fb.innerHTML = '<p class="hinweis">Kreuz mindestens ein Thema an.</p>'; return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) { fb.innerHTML = '<p class="hinweis">Trag noch das Datum der Arbeit ein.</p>'; return; }
+      var plan = window.Plan.laden();
+      var reihenfolge = kaps.map(function (k) { return k.id; });
+      gewaehlt.sort(function (a, b) { return reihenfolge.indexOf(a) - reihenfolge.indexOf(b); });
+      var eintrag = {
+        id: alt ? alt.id : window.Plan.neueId(),
+        fach: fachId, titel: titel, datum: datum, kapitel: gewaehlt,
+        text: textFeld.value.slice(0, 3000),
+        erstellt: alt ? alt.erstellt : new Date().toISOString()
+      };
+      plan.arbeiten = plan.arbeiten.filter(function (a) { return a.id !== eintrag.id; });
+      plan.arbeiten.push(eintrag);
+      window.Plan.speichern(plan);
+      location.hash = "#/arbeit/" + eintrag.id;
+    });
+  }
+
+  /* ----- Seite einer Klassenarbeit ----- */
+
+  function seiteArbeit(id) {
+    var a = findArbeit(id);
+    if (!a) return seiteNichtGefunden();
+    var f = fach(a.fach);
+    var heute = new Date();
+    var tage = window.Plan.tageBis(a.datum, heute);
+    var fortschritt = ladeFortschritt();
+    var v = window.Plan.tagesVorschlag(a, window.TESTS, fortschritt, heute);
+    var b = window.Plan.bereitschaft(a, window.TESTS, fortschritt);
+    var html = '<nav class="crumbs"><a href="#/">Fächer</a> › <a href="#/fach/' + f.id + '/klassenarbeit">' + esc(f.name) + "</a> › " + esc(a.titel) + "</nav>" +
+      '<section class="card arbeit-kopf" style="--fach:' + f.farbe + '">' +
+      '<span class="countdown gross"><strong>' + (tage <= 0 ? (tage === 0 ? "Heute" : "✓") : tage) + "</strong><small>" +
+      (tage > 0 ? (tage === 1 ? "Tag" : "Tage") : "") + "</small></span>" +
+      "<div><h1>" + f.icon + " " + esc(a.titel) + "</h1><p>" + esc(datumLang(a.datum)) + " · " + window.Plan.countdownText(tage) + "</p>" +
+      (b ? '<div class="mini-balken breit"><span style="width:' + b.prozent + '%"></span></div><small>' + b.gut + " von " + b.gesamt +
+        (b.gesamt === 1 ? " Test" : " Tests") + " mit mindestens 80 % geschafft</small>" : "") +
+      "</div></section>";
+    if (tage < 0) html += '<p class="hinweis">Diese Arbeit ist vorbei. Viel Glück gehabt? Du kannst sie unten löschen.</p>';
+
+    html += '<h2 class="abschnitt">Heute dran</h2>';
+    if (v) {
+      html += (v.erledigt ? '<p class="ok">✓ Heute schon geübt. Stark! Wenn du magst, mach unten noch einen Test.</p>' : "") +
+        '<ul class="test-liste">' + testKarte(v.test, fortschritt[v.test.id], true) + "</ul>";
+    } else {
+      html += '<p class="leer">Zu diesen Themen gibt es noch keine Tests. Schick ein Foto der Checkliste oder der Buchseiten, dann kommen Tests dazu.</p>';
+    }
+    html += fachFehlerBanner(f);
+
+    html += '<h2 class="abschnitt">Themen der Arbeit</h2><div class="kapitel-liste">';
+    a.kapitel.forEach(function (kid) {
+      var k = findKapitel(kid);
+      if (!k) return;
+      var tests = testsVonKapitel(kid);
+      var bps = bauplaeneVon(kid);
+      html += '<section class="card kapitel kapitel-offen"><div class="kapitel-kopf"><span class="kap-nr">' + esc(k.nr) + '</span><span class="kap-titel"><strong>' +
+        esc(k.titel) + "</strong><small>ab S. " + k.seite + "</small></span></div>" +
+        '<div class="kapitel-inhalt">' +
+        (tests.length || bps.length
+          ? '<ul class="test-liste">' + tests.map(function (t) { return testKarte(t, fortschritt[t.id]); }).join("") + bps.map(bauplanKarte).join("") + "</ul>"
+          : '<p class="leer klein">Dazu gibt es noch keinen Test. Schick mir ein Foto der Buchseiten (ab S. ' + k.seite + "), dann kommt einer dazu.</p>") +
+        "</div></section>";
+    });
+    html += "</div>";
+    if (a.text) {
+      html += '<details class="card erkannt"><summary>Erkannter Text der Checkliste</summary><pre>' + esc(a.text) + "</pre></details>";
+    }
+    html += '<div class="actions"><a class="btn btn-ghost" href="#/arbeit/' + esc(a.id) + '/bearbeiten">Themen oder Datum ändern</a>' +
+      '<button type="button" class="btn btn-ghost btn-gefahr" data-loeschen="' + esc(a.id) + '">Arbeit löschen</button></div>';
+    return html;
+  }
+
+  /* ----- Bauplan (Deutsch-Schreibaufgaben) ----- */
+
+  function bauplanStatus(bp, hak) {
+    if (hak.length === bp.checkliste.length) return "🎉 Alles abgehakt! Dein Text ist gut vorbereitet.";
+    return hak.length + " von " + bp.checkliste.length + " Punkten abgehakt.";
+  }
+
+  function seiteBauplan(id) {
+    var bp = findBauplan(id);
+    if (!bp) return seiteNichtGefunden();
+    var f = fach(bp.fach);
+    var kap = bp.kapitel ? findKapitel(bp.kapitel) : null;
+    var hak = window.Plan.laden().bauplaene[id] || [];
+    var html = '<nav class="crumbs"><a href="#/">Fächer</a> › <a href="#/fach/' + f.id + '/hausaufgabe">' + esc(f.name) + "</a> › Bauplan</nav>" +
+      '<h1>✍️ ' + esc(bp.titel) + "</h1><p>" + quelleBadge(bp.quelle, bp.quellenangabe) +
+      (kap ? ' <span class="badge badge-kapitel">Kap. ' + esc(kap.nr) + ": " + esc(kap.titel) + "</span>" : "") + "</p>" +
+      '<p class="unterzeile">🎯 ' + esc(bp.ziel) + "</p>" +
+      '<h2 class="abschnitt">So baust du den Text auf</h2><ol class="bauplan-schritte">' +
+      bp.schritte.map(function (s) { return '<li class="card"><strong>' + esc(s.titel) + "</strong><p>" + s.text + "</p></li>"; }).join("") +
+      "</ol>" +
+      '<h2 class="abschnitt">Checkliste: Hast du an alles gedacht?</h2>' +
+      '<p class="klein">Lies deinen Text durch und hak ab, was schon passt. Die App bewertet deinen Text nicht.</p>' +
+      '<div class="card checkliste">' +
+      bp.checkliste.map(function (c, i) {
+        return '<label class="check"><input type="checkbox" data-bp="' + esc(id) + '" value="' + i + '"' + (hak.indexOf(i) !== -1 ? " checked" : "") + "><span>" + esc(c) + "</span></label>";
+      }).join("") + "</div>" +
+      '<p id="bp-status" class="bp-status">' + bauplanStatus(bp, hak) + "</p>" +
+      '<div class="actions"><button type="button" class="btn btn-ghost" data-bp-reset="' + esc(id) + '">Häkchen zurücksetzen</button>' +
+      '<a class="btn btn-ghost" href="#/fach/' + f.id + '/hausaufgabe">Zurück zum Fach</a></div>';
+    return html;
+  }
+
+  /* ----- Weitermachen, wo ich war ----- */
+
+  function beschreibeOrt(hash, stand) {
+    var teile = String(hash).replace(/^#\/?/, "").split("/").map(function (x) { try { return decodeURIComponent(x); } catch (e) { return x; } });
+    var t, f;
+    function frageInfo() {
+      if (!stand || !stand.fragen) return "";
+      return stand.pos >= stand.fragen.length ? " · Ergebnis ansehen" : " · weiter bei Frage " + (stand.pos + 1) + " von " + stand.fragen.length;
+    }
+    switch (teile[0]) {
+      case "test": t = findTest(teile[1]); return t ? "Test „" + esc(t.titel) + "“" + frageInfo() : null;
+      case "regeln": t = findTest(teile[1]); return t ? "Regeln: " + esc(t.titel) : null;
+      case "spick": t = findTest(teile[1]); return t ? "Spickzettel: " + esc(t.titel) : null;
+      case "bauplan": t = findBauplan(teile[1]); return t ? "Bauplan: " + esc(t.titel) : null;
+      case "fach":
+        f = fach(teile[1]);
+        return f ? f.icon + " " + esc(f.name) + (teile[2] === "klassenarbeit" ? " · Klassenarbeit vorbereiten" : teile[2] === "hausaufgabe" ? " · Hausaufgabe" : "") : null;
+      case "arbeit":
+        if (teile[1] === "neu") { f = fach(teile[2]); return f ? "Neue Klassenarbeit in " + esc(f.name) : null; }
+        t = findArbeit(teile[1]); return t ? "Klassenarbeit: " + esc(t.titel) : null;
+      case "fehler": return teile[1] === "ueben" ? "Meine Fehler üben" + frageInfo() : "Meine Fehler";
+      default: return null;
+    }
+  }
+
+  function weiterKarte() {
+    var ort = window.Plan.ladeOrt();
+    if (!ort) return "";
+    var info = beschreibeOrt(ort.hash, ort.quiz);
+    if (!info) return "";
+    return '<a class="card weiter-karte" href="' + esc(ort.hash) + '"><span class="abz-icon" aria-hidden="true">▶️</span>' +
+      "<span><strong>Weitermachen</strong><small>" + info + "</small></span></a>";
+  }
+
+  function quizStand(versatz) {
+    return {
+      fragen: quiz.fragen.map(function (x) { return { t: x.test.id, i: x.idx }; }),
+      pos: quiz.pos + versatz,
+      richtig: quiz.richtig,
+      falsch: quiz.falsch.map(function (x) { return { t: x.test.id, i: x.idx }; }),
+      fehlerRunde: !!quiz.fehlerRunde,
+      meineFehlerRunde: !!quiz.meineFehlerRunde,
+      wiederholung: !!quiz.wiederholung,
+      ausgebuegelt: quiz.ausgebuegelt || 0,
+      fach: quiz.fach || null,
+      testId: quiz.test ? quiz.test.id : null
+    };
+  }
+
+  function merkeQuiz(versatz) {
+    if (quiz && quiz.hash) window.Plan.setzeQuizStand(quiz.hash, quizStand(versatz), Date.now());
+  }
+
+  function stelleQuizHer(stand) {
+    if (!stand || !Array.isArray(stand.fragen) || !stand.fragen.length) return false;
+    function item(x) {
+      var t = findTest(x.t);
+      return t && t.fragen[x.i] ? { test: t, idx: x.i } : null;
+    }
+    var fragen = stand.fragen.map(item);
+    var falsch = (stand.falsch || []).map(item);
+    if (fragen.some(function (x) { return !x; }) || falsch.some(function (x) { return !x; })) return false;
+    var test = stand.testId ? findTest(stand.testId) : null;
+    if (!stand.meineFehlerRunde && !test) return false;
+    if (typeof stand.pos !== "number" || stand.pos < 0 || stand.pos > fragen.length) return false;
+    quiz = {
+      test: test, fach: stand.fach, fragen: fragen, pos: stand.pos, richtig: stand.richtig || 0, falsch: falsch,
+      fehlerRunde: stand.fehlerRunde, meineFehlerRunde: stand.meineFehlerRunde, wiederholung: stand.wiederholung,
+      ausgebuegelt: stand.ausgebuegelt || 0, beantwortet: false, optionen: null,
+      hash: location.hash, fortgesetzt: stand.pos > 0
+    };
+    if (quiz.pos >= quiz.fragen.length) zeigeErgebnis();
+    else zeigeFrage();
+    return true;
+  }
+
+  function vonVorn() {
+    var q = quiz;
+    window.Plan.setzeQuizStand(q.hash, null);
+    if (q.meineFehlerRunde) starteFehlerQuiz(q.fach);
+    else starteQuiz(q.test.id);
+  }
+
+  // Klicks und Häkchen auf den neuen Seiten
+  app.addEventListener("click", function (ev) {
+    var el = ev.target.closest ? ev.target.closest("[data-aktuell],[data-loeschen],[data-bp-reset]") : null;
+    if (!el) return;
+    var plan = window.Plan.laden();
+    if (el.hasAttribute("data-aktuell")) {
+      var k = findKapitel(el.getAttribute("data-aktuell"));
+      if (!k) return;
+      plan.aktuell[k.fach] = k.id;
+      window.Plan.speichern(plan);
+      route();
+      var ziel = document.getElementById("kap-" + k.id);
+      if (ziel) ziel.scrollIntoView({ block: "start" });
+    } else if (el.hasAttribute("data-loeschen")) {
+      if (el.getAttribute("data-sicher") !== "1") {
+        el.setAttribute("data-sicher", "1");
+        el.textContent = "Wirklich löschen? Nochmal tippen";
+        return;
+      }
+      var id = el.getAttribute("data-loeschen");
+      var a = findArbeit(id);
+      plan.arbeiten = plan.arbeiten.filter(function (x) { return x.id !== id; });
+      window.Plan.speichern(plan);
+      location.hash = a ? "#/fach/" + a.fach + "/klassenarbeit" : "#/";
+    } else if (el.hasAttribute("data-bp-reset")) {
+      delete plan.bauplaene[el.getAttribute("data-bp-reset")];
+      window.Plan.speichern(plan);
+      route();
+    }
+  });
+
+  app.addEventListener("change", function (ev) {
+    var cb = ev.target;
+    if (!cb || !cb.hasAttribute || !cb.hasAttribute("data-bp")) return;
+    var id = cb.getAttribute("data-bp");
+    var bp = findBauplan(id);
+    var plan = window.Plan.laden();
+    var hak = Array.prototype.filter.call(document.querySelectorAll('input[data-bp="' + id + '"]'), function (c) { return c.checked; })
+      .map(function (c) { return parseInt(c.value, 10); });
+    plan.bauplaene[id] = hak;
+    window.Plan.speichern(plan);
+    var st = document.getElementById("bp-status");
+    if (st && bp) st.textContent = bauplanStatus(bp, hak);
+    if (bp && hak.length === bp.checkliste.length) window.Effekte.konfetti(60);
+  });
+
   /* ---------- Router ---------- */
 
   function route() {
@@ -871,17 +1417,26 @@
     Array.prototype.forEach.call(document.querySelectorAll(".konfetti"), function (k) { k.remove(); });
 
     if (!hash) app.innerHTML = seiteStart();
-    else if (teile[0] === "fach") app.innerHTML = seiteFach(teile[1]);
+    else if (teile[0] === "fach") app.innerHTML = seiteFach(teile[1], teile[2]);
     else if (teile[0] === "regeln") app.innerHTML = seiteRegeln(teile[1]);
     else if (teile[0] === "spick") app.innerHTML = seiteSpick(teile[1]);
-    else if (teile[0] === "test") starteQuiz(teile[1]);
+    else if (teile[0] === "test") { if (!stelleQuizHer(window.Plan.ladeQuizStand(location.hash))) starteQuiz(teile[1]); }
     else if (teile[0] === "erfolge") app.innerHTML = seiteErfolge();
-    else if (teile[0] === "fehler" && teile[1] === "ueben") starteFehlerQuiz(teile[2]);
+    else if (teile[0] === "fehler" && teile[1] === "ueben") { if (!stelleQuizHer(window.Plan.ladeQuizStand(location.hash))) starteFehlerQuiz(teile[2]); }
+    else if (teile[0] === "arbeit" && teile[1] === "neu") { app.innerHTML = seiteArbeitNeu(teile[2], null); verbindeArbeitNeu(teile[2], null); }
+    else if (teile[0] === "arbeit" && teile[2] === "bearbeiten") {
+      var alt = findArbeit(teile[1]);
+      if (alt) { app.innerHTML = seiteArbeitNeu(alt.fach, alt); verbindeArbeitNeu(alt.fach, alt); }
+      else app.innerHTML = seiteNichtGefunden();
+    }
+    else if (teile[0] === "arbeit") app.innerHTML = seiteArbeit(teile[1]);
+    else if (teile[0] === "bauplan") app.innerHTML = seiteBauplan(teile[1]);
     else if (teile[0] === "fehler") app.innerHTML = seiteFehler();
     else if (teile[0] === "eltern") app.innerHTML = seiteEltern();
     else if (teile[0] === "einstellungen") { app.innerHTML = seiteEinstellungen(); verbindeEinstellungen(); }
     else app.innerHTML = seiteNichtGefunden();
 
+    window.Plan.merkeOrt(location.hash, Date.now());
     if (!document.getElementById("eingabe")) app.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
@@ -891,6 +1446,11 @@
   if (window.matchMedia) {
     var mq = window.matchMedia("(prefers-color-scheme: dark)");
     if (mq.addEventListener) mq.addEventListener("change", wendeEinstellungenAn);
+  }
+  // Beim Öffnen dorthin, wo Yahya zuletzt war (höchstens 7 Tage her)
+  if (!location.hash || location.hash === "#/" || location.hash === "#") {
+    var sprung = window.Plan.sprungZiel(window.Plan.ladeOrt(), Date.now());
+    if (sprung) history.replaceState(null, "", sprung);
   }
   route();
 
