@@ -120,11 +120,50 @@
 
   /* ---------- Seiten ---------- */
 
+  var GRUESSE = ["Salut", "Hello", "Hallo", "¡Hola", "Hey"];
+
+  function faecherMitTests() {
+    return window.FAECHER.filter(function (f) { return testsVon(f.id).length; }).map(function (f) { return f.id; });
+  }
+
+  function levelBalken(lv) {
+    return '<div class="xp-balken" role="progressbar" aria-label="Fortschritt zum nächsten Level" aria-valuenow="' + lv.prozent +
+      '" aria-valuemin="0" aria-valuemax="100"><div style="width:' + lv.prozent + '%"></div></div>' +
+      '<p class="xp-text">' + lv.xp + " XP" +
+      (lv.bis ? " · noch " + (lv.bis - lv.xp) + " XP bis <b>" + esc(lv.naechsterName) + "</b>" : " · höchstes Level erreicht!") + "</p>";
+  }
+
+  function serieText(st) {
+    if (st.heuteGeuebt) return "Heute schon geübt. Stark! ✅";
+    if (st.inGefahr) return "Gestern ausgelassen: Übe heute, dann rettet dich dein Wochen-Joker. 🃏";
+    if (st.gerissen) return "Deine Serie ist gerissen. Starte heute eine neue! 💪";
+    if (st.tage > 0) return "Übe heute einen Test, damit deine Serie weiterläuft.";
+    return "Mach heute einen Test und starte deine Lern-Serie.";
+  }
+
   function seiteStart() {
     var fortschritt = ladeFortschritt();
-    var html = '<section class="hero"><h1>Hallo Yahya! 👋</h1>' +
-      "<p>Such dir ein Fach aus. Jeder Test sagt dir sofort, ob deine Antwort stimmt, und erklärt die Regel dazu.</p></section>" +
-      '<section class="grid">';
+    var einst = window.Spiel.ladeEinstellungen();
+    var z = window.Spiel.laden();
+    var lv = window.Spiel.levelInfo(z.xp);
+    var st = window.Spiel.serieStatus(z, new Date());
+    var anzahlAbz = Object.keys(z.abzeichen).length;
+    var gruss = GRUESSE[new Date().getDate() % GRUESSE.length];
+
+    var html = '<section class="hero">' +
+      "<h1>" + esc(gruss) + " " + esc(einst.name || "") + "! 👋</h1>" +
+      "<p>Such dir ein Fach aus. Jede richtige Antwort bringt Punkte.</p></section>" +
+      '<section class="stats">' +
+      '<a class="card stat stat-level" href="#/erfolge"><span class="stat-label">Level ' + lv.nr + "</span>" +
+      '<strong class="stat-wert">' + esc(lv.name) + "</strong>" + levelBalken(lv) + "</a>" +
+      '<a class="card stat stat-serie' + (st.heuteGeuebt ? " aktiv" : "") + '" href="#/erfolge"><span class="stat-label">Lern-Serie</span>' +
+      '<strong class="stat-wert"><span class="flamme" aria-hidden="true">🔥</span> ' + st.tage + (st.tage === 1 ? " Tag" : " Tage") + "</strong>" +
+      "<p>" + serieText(st) + "</p></a>" +
+      '<a class="card stat" href="#/erfolge"><span class="stat-label">Abzeichen</span>' +
+      '<strong class="stat-wert">🏅 ' + anzahlAbz + " / " + window.Spiel.ABZEICHEN.length + "</strong>" +
+      "<p>Alle ansehen →</p></a>" +
+      "</section>" +
+      '<h2 class="abschnitt">Fächer</h2><section class="grid">';
     window.FAECHER.forEach(function (f) {
       var tests = testsVon(f.id);
       var fertig = tests.filter(function (t) { return fortschritt[t.id]; }).length;
@@ -132,10 +171,115 @@
         '<span class="fach-icon" aria-hidden="true">' + f.icon + "</span>" +
         "<strong>" + esc(f.name) + "</strong>" +
         "<small>" + tests.length + (tests.length === 1 ? " Test" : " Tests") +
-        (tests.length ? " · " + fertig + " geübt" : "") + "</small></a>";
+        (tests.length ? " · " + fertig + " geübt" : "") + "</small>" +
+        (tests.length ? '<span class="mini-balken"><span style="width:' + Math.round(fertig / tests.length * 100) + '%"></span></span>' : "") +
+        "</a>";
     });
     html += "</section>";
     return html;
+  }
+
+  function seiteErfolge() {
+    var z = window.Spiel.laden();
+    var lv = window.Spiel.levelInfo(z.xp);
+    var st = window.Spiel.serieStatus(z, new Date());
+    var jokerDieseWoche = z.serie.joker.indexOf(window.Spiel.wocheVon(window.Spiel.tagKey(new Date()))) === -1;
+
+    var html = '<nav class="crumbs"><a href="#/">Start</a> › Erfolge</nav><h1>Deine Erfolge</h1>' +
+      '<section class="card erfolg-level"><span class="stat-label">Level ' + lv.nr + "</span>" +
+      '<strong class="stat-wert">' + esc(lv.name) + "</strong>" + levelBalken(lv) +
+      '<ol class="level-leiter">' + window.Spiel.LEVEL.map(function (l, i) {
+        return '<li class="' + (i + 1 < lv.nr ? "erreicht" : i + 1 === lv.nr ? "aktuell" : "") + '"><span>' + (i + 1) + "</span> " +
+          esc(l.name) + " <small>ab " + l.ab + " XP</small></li>";
+      }).join("") + "</ol></section>" +
+      '<section class="card"><h2>🔥 Lern-Serie</h2>' +
+      "<p><b>" + st.tage + "</b> " + (st.tage === 1 ? "Tag" : "Tage") + " am Stück · Rekord: <b>" + (st.beste || 0) + "</b></p>" +
+      "<p>" + serieText(st) + "</p>" +
+      '<p class="hinweis">Jeden Tag mindestens einen Test machen. Einmal pro Woche darfst du einen Tag auslassen, dann springt der Joker ein. ' +
+      (jokerDieseWoche ? "Joker diese Woche: 🃏 noch frei." : "Joker diese Woche: schon benutzt.") + "</p></section>" +
+      '<h2 class="abschnitt">Abzeichen</h2><section class="abzeichen-grid">' +
+      window.Spiel.ABZEICHEN.map(function (a) {
+        var hat = z.abzeichen[a.id];
+        return '<div class="card abzeichen' + (hat ? " erhalten" : "") + '">' +
+          '<span class="abz-icon" aria-hidden="true">' + (hat ? a.icon : "🔒") + "</span>" +
+          "<strong>" + esc(a.name) + "</strong><small>" + esc(a.text) + "</small>" +
+          (hat ? '<small class="abz-datum">erhalten am ' + datumDe(hat) + "</small>" : "") + "</div>";
+      }).join("") + "</section>" +
+      '<section class="card"><h2>So gibt es Punkte</h2><ul>' +
+      "<li>" + window.Spiel.XP_PRO_RICHTIG + " XP für jede richtige Antwort</li>" +
+      "<li>+" + window.Spiel.XP_BONUS_PERFEKT + " XP Bonus, wenn ein ganzer Test 100 % hat</li>" +
+      "<li>Einen Test wiederholen oder nur die Fehler üben bringt die Hälfte</li></ul></section>";
+    return html;
+  }
+
+  function datumDe(key) {
+    var p = key.split("-");
+    return p[2] + "." + p[1] + "." + p[0];
+  }
+
+  function seiteEinstellungen() {
+    var e = window.Spiel.ladeEinstellungen();
+    var html = '<nav class="crumbs"><a href="#/">Start</a> › Einstellungen</nav><h1>Einstellungen</h1>' +
+      '<form class="card einst" id="einst-form">' +
+      '<label class="feld"><span>Dein Name</span><input class="eingabe" name="name" maxlength="30" value="' + esc(e.name) + '"></label>' +
+      '<fieldset class="feld"><legend>Deine Farbe</legend><div class="farben">' +
+      window.Spiel.FARBEN.map(function (f) {
+        return '<label class="farbe" title="' + esc(f.name) + '"><input type="radio" name="farbe" value="' + f.id + '"' +
+          (e.farbe === f.id ? " checked" : "") + '><span style="background:' + f.wert + '"></span><small>' + esc(f.name) + "</small></label>";
+      }).join("") + "</div></fieldset>" +
+      '<fieldset class="feld"><legend>Aussehen</legend><div class="segment">' +
+      [["auto", "Wie das Gerät"], ["hell", "☀️ Hell"], ["dunkel", "🌙 Dunkel"]].map(function (t) {
+        return '<label><input type="radio" name="thema" value="' + t[0] + '"' + (e.thema === t[0] ? " checked" : "") + "><span>" + t[1] + "</span></label>";
+      }).join("") + "</div></fieldset>" +
+      '<label class="schalter"><input type="checkbox" name="toene"' + (e.toene ? " checked" : "") + '><span class="schalter-knopf" aria-hidden="true"></span> Töne bei richtig und falsch</label>' +
+      '<p class="hinweis" id="einst-status" aria-live="polite">Änderungen werden sofort gespeichert.</p>' +
+      "</form>";
+    return html;
+  }
+
+  function verbindeEinstellungen() {
+    var form = document.getElementById("einst-form");
+    if (!form) return;
+    function speichern() {
+      var e = window.Spiel.ladeEinstellungen();
+      e.name = form.elements.name.value.trim().slice(0, 30);
+      e.farbe = form.querySelector('input[name="farbe"]:checked').value;
+      e.thema = form.querySelector('input[name="thema"]:checked').value;
+      e.toene = form.elements.toene.checked;
+      window.Spiel.speichereEinstellungen(e);
+      wendeEinstellungenAn();
+      document.getElementById("einst-status").textContent = "Gespeichert ✓";
+    }
+    form.addEventListener("input", speichern);
+    form.addEventListener("change", function (ev) {
+      speichern();
+      if (ev.target.name === "toene" && ev.target.checked) window.Effekte.ton("richtig");
+    });
+    form.addEventListener("submit", function (ev) { ev.preventDefault(); });
+  }
+
+  function wendeEinstellungenAn() {
+    var e = window.Spiel.ladeEinstellungen();
+    var html = document.documentElement;
+    if (e.thema === "hell") html.setAttribute("data-theme", "light");
+    else if (e.thema === "dunkel") html.setAttribute("data-theme", "dark");
+    else html.removeAttribute("data-theme");
+    html.style.setProperty("--primary", window.Spiel.farbeWert(e.farbe));
+    var dunkel = e.thema === "dunkel" || (e.thema === "auto" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", dunkel ? "#11151f" : "#ffffff");
+    aktualisiereTopbar();
+  }
+
+  function aktualisiereTopbar() {
+    var box = document.getElementById("topbar-stats");
+    if (!box) return;
+    var z = window.Spiel.laden();
+    var lv = window.Spiel.levelInfo(z.xp);
+    var st = window.Spiel.serieStatus(z, new Date());
+    box.innerHTML = '<a class="chip' + (st.heuteGeuebt ? " chip-an" : "") + '" href="#/erfolge" title="Lern-Serie">🔥 ' + st.tage + "</a>" +
+      '<a class="chip" href="#/erfolge" title="Level ' + lv.nr + ": " + esc(lv.name) + '">⭐ ' + lv.xp + "</a>" +
+      '<a class="chip chip-icon" href="#/einstellungen" aria-label="Einstellungen">⚙️</a>';
   }
 
   function seiteFach(fachId) {
@@ -144,7 +288,7 @@
     var fortschritt = ladeFortschritt();
     var tests = testsVon(fachId);
     var html = '<nav class="crumbs"><a href="#/">Fächer</a> › ' + esc(f.name) + "</nav>" +
-      '<h1 style="color:' + f.farbe + '">' + f.icon + " " + esc(f.name) + "</h1>";
+      '<h1 class="fach-titel" style="--fach:' + f.farbe + '">' + f.icon + " " + esc(f.name) + "</h1>";
     if (!tests.length) {
       html += '<p class="leer">Hier gibt es noch keine Tests. Schick ein Foto von Buchseite, Checkliste oder Arbeitsblatt, dann kommt ein Test dazu.</p>';
       return html;
@@ -227,6 +371,8 @@
       richtig: 0,
       falsch: [],
       beantwortet: false,
+      fehlerRunde: !!nurIndizes,
+      wiederholung: !!nurIndizes || !!ladeFortschritt()[testId],
       optionen: null
     };
     zeigeFrage();
@@ -325,15 +471,19 @@
     var kopf;
     if (ergebnis.status === "richtig") {
       quiz.richtig++;
-      kopf = '<p class="ok">✅ Richtig!</p>';
+      kopf = '<p class="ok">✅ Richtig! <span class="xp-plus">+' + (quiz.wiederholung ? window.Spiel.XP_PRO_RICHTIG / 2 : window.Spiel.XP_PRO_RICHTIG) + " XP</span></p>";
+      window.Effekte.ton("richtig");
     } else if (ergebnis.status === "akzent") {
       quiz.falsch.push(idx);
+      window.Effekte.ton("falsch");
       kopf = '<p class="fast">🟡 Fast! Achte auf Akzente und Sonderzeichen (é, è, ç, ä, ö …). Richtig geschrieben: <strong>' + loesungText + "</strong></p>";
     } else if (ergebnis.status === "gross") {
       quiz.falsch.push(idx);
+      window.Effekte.ton("falsch");
       kopf = '<p class="fast">🟡 Fast! Achte auf Groß- und Kleinschreibung. Richtig: <strong>' + loesungText + "</strong></p>";
     } else {
       quiz.falsch.push(idx);
+      window.Effekte.ton("falsch");
       kopf = '<p class="nok">❌ Leider falsch. Richtig ist: <strong>' + loesungText + "</strong></p>";
     }
 
@@ -372,8 +522,17 @@
     var f = fach(t.fach);
     var gesamt = quiz.reihenfolge.length;
     var prozent = Math.round((quiz.richtig / gesamt) * 100);
-    var vollerTest = gesamt === t.fragen.length;
+    var vollerTest = !quiz.fehlerRunde;
+    var schonGemacht = quiz.wiederholung;
     if (vollerTest) speichereErgebnis(t.id, quiz.richtig, gesamt);
+
+    var z = window.Spiel.laden();
+    var belohnung = window.Spiel.testAbgeschlossen(z, {
+      fach: t.fach, richtig: quiz.richtig, gesamt: gesamt,
+      vollerTest: vollerTest, wiederholung: schonGemacht
+    }, new Date(), faecherMitTests());
+    window.Spiel.speichern(z);
+    aktualisiereTopbar();
 
     var lob = prozent === 100 ? "Perfekt! 🏆" :
       prozent >= 80 ? "Sehr gut! 💪" :
@@ -383,7 +542,8 @@
     var html = '<nav class="crumbs"><a href="#/">Fächer</a> › <a href="#/fach/' + f.id + '">' + esc(f.name) + "</a> › Ergebnis</nav>" +
       '<section class="card ergebnis"><h1>' + quiz.richtig + " von " + gesamt + " richtig (" + prozent + " %)</h1>" +
       "<p>" + lob + "</p>" +
-      (vollerTest ? "" : '<p class="hinweis">Das war eine Fehler-Runde. Sie zählt nicht als Bestergebnis.</p>');
+      (vollerTest ? "" : '<p class="hinweis">Das war eine Fehler-Runde. Sie zählt nicht als Bestergebnis.</p>') +
+      belohnungHtml(belohnung, schonGemacht);
 
     if (quiz.falsch.length) {
       html += "<h2>Das solltest du nochmal anschauen</h2><ul class=\"fehler-liste\">" +
@@ -408,6 +568,35 @@
     if (fehlerBtn) fehlerBtn.addEventListener("click", function () { starteQuiz(t.id, falsch); });
     document.getElementById("nochmal-btn").addEventListener("click", function () { starteQuiz(t.id); });
     window.scrollTo(0, 0);
+
+    var feiern = belohnung.perfekt || belohnung.levelAufstieg || belohnung.neueAbzeichen.length;
+    if (feiern) {
+      window.Effekte.konfetti(belohnung.perfekt || belohnung.levelAufstieg ? 160 : 80);
+      window.Effekte.ton("fanfare");
+    }
+  }
+
+  function belohnungHtml(b, wiederholung) {
+    var html = '<div class="belohnung">' +
+      '<p class="xp-gross">+' + b.xp + " XP" +
+      (b.perfekt ? ' <span class="badge badge-gold">inkl. +' + window.Spiel.XP_BONUS_PERFEKT + " Bonus für 100 %</span>" : "") + "</p>" +
+      (wiederholung ? '<p class="hinweis">Wiederholung: halbe Punkte.</p>' : "") +
+      levelBalken(b.levelNachher);
+    if (b.levelAufstieg) {
+      html += '<p class="level-up">🎉 Level aufgestiegen: <b>Level ' + b.levelNachher.nr + " · " + esc(b.levelNachher.name) + "</b></p>";
+    }
+    if (b.serie.jokerEingesetzt) {
+      html += '<p class="hinweis">🃏 Dein Wochen-Joker hat deine Serie gerettet: <b>' + b.serie.tage + " Tage</b> 🔥</p>";
+    } else if (b.serie.verlaengert) {
+      html += '<p class="serie-plus">🔥 Lern-Serie: <b>' + b.serie.tage + (b.serie.tage === 1 ? " Tag" : " Tage") + "</b></p>";
+    }
+    if (b.neueAbzeichen.length) {
+      html += '<div class="neue-abzeichen"><p><b>Neues Abzeichen!</b></p>' + b.neueAbzeichen.map(function (a) {
+        return '<div class="abzeichen erhalten neu"><span class="abz-icon" aria-hidden="true">' + a.icon + "</span><span><strong>" +
+          esc(a.name) + "</strong><small>" + esc(a.text) + "</small></span></div>";
+      }).join("") + "</div>";
+    }
+    return html + "</div>";
   }
 
   /* ---------- Router ---------- */
@@ -416,12 +605,15 @@
     var hash = location.hash.replace(/^#\/?/, "");
     var teile = hash.split("/").map(decodeURIComponent);
     quiz = null;
+    Array.prototype.forEach.call(document.querySelectorAll(".konfetti"), function (k) { k.remove(); });
 
     if (!hash) app.innerHTML = seiteStart();
     else if (teile[0] === "fach") app.innerHTML = seiteFach(teile[1]);
     else if (teile[0] === "regeln") app.innerHTML = seiteRegeln(teile[1]);
     else if (teile[0] === "spick") app.innerHTML = seiteSpick(teile[1]);
     else if (teile[0] === "test") starteQuiz(teile[1]);
+    else if (teile[0] === "erfolge") app.innerHTML = seiteErfolge();
+    else if (teile[0] === "einstellungen") { app.innerHTML = seiteEinstellungen(); verbindeEinstellungen(); }
     else app.innerHTML = seiteNichtGefunden();
 
     if (!document.getElementById("eingabe")) app.focus({ preventScroll: true });
@@ -429,6 +621,11 @@
   }
 
   window.addEventListener("hashchange", route);
+  wendeEinstellungenAn();
+  if (window.matchMedia) {
+    var mq = window.matchMedia("(prefers-color-scheme: dark)");
+    if (mq.addEventListener) mq.addEventListener("change", wendeEinstellungenAn);
+  }
   route();
 
   /* ---------- Als App installieren (PWA) ---------- */

@@ -5,21 +5,32 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Yahyas Lernseite</title>
   <meta name="description" content="Übungstests mit sofortiger Rückmeldung, Regeln und Spickzetteln für die 8. Klasse.">
-  <meta name="theme-color" content="#2b59c3">
+  <meta name="theme-color" content="#ffffff">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Lernen">
   <link rel="stylesheet" href="css/style.css">
+  <script>
+    /* Hell/Dunkel und Farbe sofort setzen, damit nichts aufblitzt */
+    try {
+      var e = JSON.parse(localStorage.getItem("lern-einstellungen-v1")) || {};
+      if (e.thema === "hell") document.documentElement.setAttribute("data-theme", "light");
+      if (e.thema === "dunkel") document.documentElement.setAttribute("data-theme", "dark");
+    } catch (err) {}
+  </script>
 </head>
 <body>
   <header class="topbar">
     <a href="#/" class="brand" aria-label="Startseite">
       <img src="icons/icon.svg" alt="" width="32" height="32">
-      <span>Yahyas Lernseite</span>
+      <span>Lernseite</span>
     </a>
-    <button id="install-btn" class="btn btn-small" hidden>Als App installieren</button>
+    <div class="topbar-rechts">
+      <button id="install-btn" class="btn btn-small" hidden>Installieren</button>
+      <nav id="topbar-stats" class="topbar-stats" aria-label="Fortschritt und Einstellungen"></nav>
+    </div>
   </header>
 
   <main id="app" tabindex="-1"></main>
@@ -32,6 +43,8 @@
   </footer>
 
   <!-- Inhalte: jede Datei meldet ihre Tests mit addTest({...}) an -->
+  <script src="js/spiel.js"></script>
+  <script src="js/effekte.js"></script>
   <script src="js/registry.js"></script>
   <script src="content/mathe.js"></script>
   <script src="content/franzoesisch.js"></script>
