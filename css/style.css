@@ -505,3 +505,32 @@ code, .formel { font-family: ui-monospace, Menlo, Consolas, monospace; backgroun
   .reiter-leiste, .felder { grid-template-columns: 1fr; }
   .arbeit-kopf { flex-direction: column; align-items: flex-start; }
 }
+
+/* ---------- Vom Lehrer, Papa-Link, Schreibaufgaben (15.12.2026) ---------- */
+.badge-lehrer { background: rgba(43, 89, 195, 0.14); color: #3d6ad6; }
+.papa-senden { display: flex; gap: 0.8rem; align-items: flex-start; }
+.papa-senden small { display: block; color: var(--muted); margin-top: 0.2rem; }
+.papa-senden .actions { margin-top: 0.6rem; }
+.papa-erinnerung { border: 2px solid var(--akzent); }
+.papa-stand { border-left: 4px solid var(--akzent); }
+.eltern-arbeiten { margin: 0.4rem 0 0; padding-left: 1.1rem; }
+.eltern-arbeiten li { margin: 0.25rem 0; }
+.bp-aufgabe, .bp-material { margin: 0.8rem 0; }
+.bp-aufgabe h2, .bp-material h2 { font-size: 1.05rem; margin: 0 0 0.4rem; }
+.bp-material div { line-height: 1.55; }
+.bp-ideen { margin: 0; padding-left: 1.1rem; }
+.bp-ideen li { margin: 0.3rem 0; }
+.bp-hilfe { margin: 0.6rem 0; }
+.bp-hilfe summary, .muster summary { cursor: pointer; font-weight: 600; }
+.bp-hilfe ul { margin: 0.5rem 0 0; padding-left: 1.1rem; columns: 2 12rem; }
+.schreibfeld textarea { width: 100%; box-sizing: border-box; font: inherit; line-height: 1.5; padding: 0.7rem;
+  border-radius: 10px; border: 1px solid rgba(127, 127, 127, 0.4); background: transparent; color: inherit; resize: vertical; }
+.muster { margin: 1rem 0; }
+.muster-text { margin-top: 0.6rem; line-height: 1.6; }
+.lehrer-plan h2 { margin-top: 0; }
+.lehrer-teile { margin: 0.6rem 0 0; padding: 0; list-style: none; }
+.lehrer-teile > li { margin: 0.7rem 0; }
+.lehrer-teile small { display: block; opacity: 0.85; margin: 0.15rem 0 0.35rem; }
+.lehrer-links { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.lehrer-links .chip { text-decoration: none; font-size: 0.88rem; }
+.chip-ok { background: var(--ok-bg); color: var(--ok); border-color: transparent; }

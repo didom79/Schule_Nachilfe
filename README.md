@@ -75,7 +75,7 @@ addTest({
   fach: "franzoesisch",                   // mathe | franzoesisch | deutsch | englisch | biologie | chemie
   titel: "Unité 2: Vokabeln",
   beschreibung: "Kurzer Satz, worum es geht.",
-  quelle: "buch",                         // "buch" = aus Buch/Material, "ergaenzt" = selbst ergänzt
+  quelle: "buch",                         // "buch" = aus dem Buch, "lehrer" = aus Unterlagen vom Lehrer, "ergaenzt" = selbst ergänzt
   quellenangabe: "À plus! 2, Unité 2, S. 34",
   // kapitel: "m-3",                      // optional: Kapitel-ID aus content/kapitel.js (Französisch hat noch keine)
   art: "uebung",                          // optional: "uebung" (Hausaufgabe) oder "klassenarbeit"
@@ -142,3 +142,10 @@ Checklisten-Erkennung und Planung (Countdown, Tagesvorschlag, Weitermachen) prü
 node tools/check-erkennung.js
 node tools/check-plan.js
 ```
+
+## Englisch Unit 2 und „An Papa senden“ (Dezember 2026)
+
+- `content/englisch-unit2.js`: Klassenarbeit Unit 2 nach der Concept Map des Lehrers (Mediation, Grammar, Creative Writing, Wissen). Hängt Baupläne an `BAUPLAENE` an und legt `LEHRERPLAENE` an (Karte „So ist die Arbeit aufgebaut“ im Reiter Klassenarbeit). Muss nach `content/bauplaene.js` geladen werden.
+- Baupläne können zusätzlich `aufgabe`, `material`, `uebung` (Test-ID für Schritt 1), `ideen`, `hilfen`, `schreiben: { woerter }` (Schreibfeld, gespeichert in `lern-texte-v1`) und `muster` haben.
+- `content/vokabeln-en.js`: `addVokabeln({ sprache: "en", ... })`, Test-IDs `engl-vok-<gruppe>`. Optional `quelle`/`quellenangabe`.
+- `js/teilen.js`: „An Papa senden“ packt den Stand in einen Link (`#/papa/<code>`), kein Server. Papas Gerät merkt sich den letzten Stand (`lern-papa-v1`), Yahyas Gerät das Versanddatum (`lern-gesendet-v1`, Erinnerung sonntags). Prüfen: `node tools/check-teilen.js`.

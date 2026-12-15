@@ -39,6 +39,10 @@
       return '<span class="badge badge-buch" title="' + esc(angabe || "Aus Buch oder Material") + '">Aus dem Buch' +
         (angabe ? ": " + esc(angabe) : "") + "</span>";
     }
+    if (quelle === "lehrer") {
+      return '<span class="badge badge-lehrer" title="' + esc(angabe || "Aus dem Material deines Lehrers") + '">Vom Lehrer' +
+        (angabe ? ": " + esc(angabe) : "") + "</span>";
+    }
     return '<span class="badge badge-extra" title="Nicht aus dem Buch oder Material – selbst ergänzt">Ergänzt (nicht aus dem Buch)</span>';
   }
 
@@ -179,6 +183,8 @@
       '<strong class="stat-wert">🏅 ' + anzahlAbz + " / " + window.Spiel.ABZEICHEN.length + "</strong>" +
       "<p>Alle ansehen →</p></a>" +
       "</section>" +
+      papaEmpfangenKarte() +
+      (window.Teilen.sollErinnern(window.Teilen.zuletztGesendet(), new Date(), !!z.serie.letzterTag) ? papaSendenKarte(true) : "") +
       weiterKarte() + arbeitenStart() +
       fehlerBanner(meineFehler(z).length) +
       '<h2 class="abschnitt">Fächer</h2><section class="grid">';
@@ -346,8 +352,8 @@
     if (t.woerter) {
       html += '<section class="spick-block"><h2>Alle Wörter (' + t.woerter.length + ')</h2><table class="wortliste"><tbody>' +
         t.woerter.map(function (w) {
-          return '<tr><td lang="fr"><strong>' + esc(w.fr) + "</strong></td><td>" + esc(w.de) + "</td>" +
-            '<td class="no-print">' + (kannSprechen ? '<button type="button" class="vorlesen" data-sprich="' + esc(window.Vokabeln.sprechText(w.fr)) + '" aria-label="Anhören">🔊</button>' : "") + "</td></tr>";
+          return '<tr><td lang="' + (t.sprache || "fr") + '"><strong>' + esc(w.fr) + "</strong></td><td>" + esc(w.de) + "</td>" +
+            '<td class="no-print">' + (kannSprechen ? '<button type="button" class="vorlesen" data-sprich="' + esc(window.Vokabeln.sprechText(w.fr)) + '" data-sprache="' + (t.sprache || "fr") + '" aria-label="Anhören">🔊</button>' : "") + "</td></tr>";
         }).join("") + "</tbody></table></section>";
     }
     (t.woerter ? [] : t.spickzettel || []).forEach(function (block) {
@@ -398,18 +404,22 @@
 
   var WOCHENTAGE = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 
-  function seiteEltern() {
-    var z = window.Spiel.laden();
-    var fortschritt = ladeFortschritt();
+  // fremd = Stand, der per Link von Yahyas Handy kam (siehe js/teilen.js); sonst die Daten dieses Geräts
+  function seiteEltern(fremd) {
+    var jetzt = fremd ? new Date(fremd.gesendet) : new Date();
+    var z = fremd ? fremd.z : window.Spiel.laden();
+    var fortschritt = fremd ? fremd.fortschritt : ladeFortschritt();
     var lv = window.Spiel.levelInfo(z.xp);
-    var st = window.Spiel.serieStatus(z, new Date());
+    var st = window.Spiel.serieStatus(z, jetzt);
     var fehler = meineFehler(z);
     var einst = window.Spiel.ladeEinstellungen();
+    var name = fremd ? (fremd.name || "Yahya") : (einst.name || "");
+    var arbeiten = fremd ? fremd.arbeiten : window.Plan.kommendeArbeiten(window.Plan.laden(), jetzt);
 
     // letzte 14 Tage
     var tage = [];
     for (var i = 13; i >= 0; i--) {
-      var d = new Date(); d.setDate(d.getDate() - i);
+      var d = new Date(jetzt.getTime()); d.setDate(d.getDate() - i);
       var key = window.Spiel.tagKey(d);
       tage.push({ key: key, wt: WOCHENTAGE[d.getDay()], nr: d.getDate(), v: z.verlauf[key] || { tests: 0, richtig: 0, fragen: 0 } });
     }
@@ -418,10 +428,18 @@
       s.tests += t.v.tests; s.richtig += t.v.richtig; s.fragen += t.v.fragen; if (t.v.tests) s.tage++; return s;
     }, { tests: 0, richtig: 0, fragen: 0, tage: 0 });
 
-    var html = '<nav class="crumbs"><a href="#/">Start</a> › Für Eltern</nav>' +
-      "<h1>👪 Übersicht für Eltern</h1>" +
-      '<p class="hinweis">So übt ' + esc(einst.name || "Ihr Kind") + '. Alle Daten liegen nur auf diesem Gerät.</p>' +
-      '<section class="eltern-zahlen">' +
+    var html = '<nav class="crumbs"><a href="#/">Start</a> › ' + (fremd ? "Lernstand von " + esc(name) : "Für Eltern") + "</nav>";
+    if (fremd) {
+      html += "<h1>👪 Lernstand von " + esc(name) + "</h1>" +
+        '<p class="card papa-stand">📬 Stand vom <strong>' + esc(datumZeit(jetzt)) + "</strong>, per Link geschickt. " +
+        "Neuere Punkte siehst du, wenn " + esc(name) + " wieder „An Papa senden“ drückt.</p>";
+    } else {
+      html += "<h1>👪 Übersicht für Eltern</h1>" +
+        '<p class="hinweis">So übt ' + esc(name || "Ihr Kind") + ". Die Daten liegen nur auf diesem Gerät. " +
+        "Mit „An Papa senden“ schickst du deinen Stand als Link, z. B. per WhatsApp.</p>" +
+        papaSendenKarte(false) + papaEmpfangenKarte();
+    }
+    html += '<section class="eltern-zahlen">' +
       zahlKarte("Letzte 7 Tage", woche.tests + (woche.tests === 1 ? " Test" : " Tests"), "an " + woche.tage + " von 7 Tagen") +
       zahlKarte("Trefferquote (7 Tage)", woche.fragen ? Math.round(woche.richtig / woche.fragen * 100) + " %" : "–", woche.richtig + " von " + woche.fragen + " Fragen") +
       zahlKarte("Lern-Serie", "🔥 " + st.tage, "Rekord: " + (st.beste || 0) + " Tage") +
@@ -429,6 +447,13 @@
       zahlKarte("Offene Fehler", "🛠️ " + fehler.length, z.fehlerAusgebuegelt + " schon ausgebügelt") +
       zahlKarte("Zuletzt geübt", z.serie.letzterTag ? datumDe(z.serie.letzterTag) : "noch nie", Object.keys(z.abzeichen).length + " Abzeichen") +
       "</section>" +
+      (arbeiten && arbeiten.length ? '<section class="card"><h2>Kommende Klassenarbeiten</h2><ul class="eltern-arbeiten">' +
+        arbeiten.map(function (a) {
+          var f = fach(a.fach) || { icon: "", name: a.fach };
+          var t = window.Plan.tageBis(a.datum, new Date());
+          return "<li>" + f.icon + " <strong>" + esc(a.titel) + "</strong> · " + esc(datumLang(a.datum)) +
+            (t >= 0 ? " · " + window.Plan.countdownText(t) : " · vorbei") + "</li>";
+        }).join("") + "</ul></section>" : "") +
       '<section class="card"><h2>Tests pro Tag (14 Tage)</h2><div class="verlauf" role="list">' +
       tage.map(function (t) {
         var h = Math.round(t.v.tests / max * 100);
@@ -459,6 +484,111 @@
         }).join("") + "</tbody></table></div></section>";
     });
     return html;
+  }
+
+  function datumZeit(d) {
+    try { return d.toLocaleString("de-DE", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) + " Uhr"; }
+    catch (e) { return d.toISOString(); }
+  }
+
+  /* ----- An Papa senden ----- */
+
+  function papaSendenKarte(erinnerung) {
+    var zuletzt = window.Teilen.zuletztGesendet();
+    return '<section class="card papa-senden' + (erinnerung ? " papa-erinnerung" : "") + '">' +
+      '<span class="abz-icon" aria-hidden="true">📤</span><div>' +
+      "<strong>" + (erinnerung ? "Schick Papa deinen Wochenstand!" : "Stand an Papa schicken") + "</strong>" +
+      "<small>" + (zuletzt ? "Zuletzt geschickt am " + datumDe(zuletzt) + "." : "Noch nie geschickt.") +
+      " Papa bekommt einen Link und sieht deine Punkte, Tests und Fehler.</small>" +
+      '<div class="actions"><button type="button" class="btn" data-papa-senden disabled>📤 An Papa senden</button>' +
+      '<button type="button" class="btn btn-ghost btn-small" data-papa-kopieren disabled>Link kopieren</button></div>' +
+      '<p class="klein papa-info" aria-live="polite"></p></div></section>';
+  }
+
+  function papaEmpfangenKarte() {
+    var p = window.Teilen.ladePapa();
+    if (!p) return "";
+    return '<a class="card aktion-karte" href="#/papa"><span class="abz-icon" aria-hidden="true">📬</span>' +
+      "<span><strong>Geschickter Stand von " + esc(p.name || "Yahya") + "</strong>" +
+      "<small>vom " + esc(datumZeit(new Date(p.gesendet))) + " · ansehen →</small></span></a>";
+  }
+
+  var papaLink = null;
+  function papaText() {
+    var einst = window.Spiel.ladeEinstellungen();
+    var z = window.Spiel.laden();
+    var lv = window.Spiel.levelInfo(z.xp);
+    var st = window.Spiel.serieStatus(z, new Date());
+    return "📚 Lernstand von " + (einst.name || "Yahya") + ": Level " + lv.nr + " (" + lv.name + "), " + z.xp + " XP, Serie " + st.tage +
+      (st.tage === 1 ? " Tag" : " Tage") + ". Alles ansehen:";
+  }
+
+  function bereitePapaLinkVor() {
+    var knoepfe = document.querySelectorAll("[data-papa-senden],[data-papa-kopieren]");
+    if (!knoepfe.length) return;
+    papaLink = null;
+    var einst = window.Spiel.ladeEinstellungen();
+    var daten = window.Teilen.paket({
+      name: einst.name, z: window.Spiel.laden(), fortschritt: ladeFortschritt(), arbeiten: window.Plan.laden().arbeiten
+    }, new Date());
+    window.Teilen.kodieren(daten).then(function (code) {
+      papaLink = location.origin + location.pathname + "#/papa/" + code;
+      Array.prototype.forEach.call(document.querySelectorAll("[data-papa-senden],[data-papa-kopieren]"), function (b) { b.disabled = false; });
+    }).catch(function () {
+      Array.prototype.forEach.call(document.querySelectorAll(".papa-info"), function (p) { p.textContent = "Der Link konnte nicht erstellt werden."; });
+    });
+  }
+
+  function papaInfo(text) {
+    Array.prototype.forEach.call(document.querySelectorAll(".papa-info"), function (p) { p.textContent = text; });
+  }
+
+  function papaGesendet() {
+    window.Teilen.merkeGesendet(new Date());
+    var e = document.querySelector(".papa-erinnerung");
+    if (e) e.classList.remove("papa-erinnerung");
+  }
+
+  // Muss direkt im Klick passieren (sonst blockt Safari das Teilen), darum ist der Link schon vorbereitet
+  function papaSenden() {
+    if (!papaLink) return;
+    var text = papaText();
+    if (navigator.share) {
+      navigator.share({ title: "Lernstand", text: text, url: papaLink }).then(function () {
+        papaGesendet(); papaInfo("✓ Geschickt!");
+      }).catch(function () { /* abgebrochen */ });
+    } else {
+      window.open("https://wa.me/?text=" + encodeURIComponent(text + " " + papaLink), "_blank", "noopener");
+      papaGesendet(); papaInfo("WhatsApp wurde geöffnet. Wähl Papa aus und schick die Nachricht ab.");
+    }
+  }
+
+  function papaKopieren() {
+    if (!papaLink) return;
+    var text = papaText() + " " + papaLink;
+    var fertig = function () { papaGesendet(); papaInfo("✓ Link kopiert. Füge ihn im Chat mit Papa ein."); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(fertig, function () { papaInfo(text); });
+    else papaInfo(text);
+  }
+
+  function seitePapa(code) {
+    if (!code) {
+      var p = window.Teilen.ladePapa();
+      app.innerHTML = p ? seiteEltern(p) :
+        '<nav class="crumbs"><a href="#/">Start</a> › Lernstand</nav><h1>📬 Lernstand</h1>' +
+        '<p class="leer">Hier ist noch kein Stand angekommen. Öffne den Link, den Yahya dir geschickt hat.</p>';
+      return;
+    }
+    app.innerHTML = '<p class="leer">Lernstand wird geöffnet …</p>';
+    window.Teilen.dekodieren(code).then(function (obj) {
+      var alt = window.Teilen.ladePapa();
+      if (!alt || alt.gesendet <= obj.gesendet) window.Teilen.speicherePapa(obj);
+      history.replaceState(null, "", "#/papa");
+      app.innerHTML = seiteEltern(obj);
+    }).catch(function () {
+      app.innerHTML = '<nav class="crumbs"><a href="#/">Start</a> › Lernstand</nav><h1>📬 Lernstand</h1>' +
+        '<p class="leer">Dieser Link ist beschädigt oder unvollständig. Bitte lass ihn dir noch einmal schicken.</p>';
+    });
   }
 
   function zahlKarte(titel, wert, unter) {
@@ -542,6 +672,7 @@
 
   function sprachVon(t, q) {
     if (q.sprache === "fr" || q.sprache === "en") return q.sprache;
+    if (q.sprache === "de" || t.vorlesen === false) return null;
     if (t.fach === "franzoesisch") return "fr";
     if (t.fach === "englisch") return "en";
     return null;
@@ -1029,6 +1160,9 @@
     if (arbeiten.length) {
       html += '<h2 class="abschnitt">Deine Arbeiten</h2><div class="arbeiten">' + arbeiten.map(arbeitKarte).join("") + "</div>";
     }
+    html += lehrerPlaeneVon(f.id).map(lehrerPlanKarte).join("");
+    var bps = (window.BAUPLAENE || []).filter(function (bp) { return bp.fach === f.id; });
+    if (bps.length) html += '<h2 class="abschnitt">Schreibaufgaben</h2><ul class="test-liste">' + bps.map(bauplanKarte).join("") + "</ul>";
     var tests = testsVon(f.id).slice().sort(function (a, b) { return (a.kapitel || "zz") < (b.kapitel || "zz") ? -1 : 1; });
     html += '<h2 class="abschnitt">Alle Tests</h2>';
     if (!tests.length) {
@@ -1036,6 +1170,37 @@
     }
     html += '<ul class="test-liste">' + tests.map(function (t) { return testKarte(t, fortschritt[t.id], true); }).join("") + "</ul>";
     return html;
+  }
+
+  /* ----- So ist die Arbeit aufgebaut (nach Unterlagen vom Lehrer, content/englisch-unit2.js) ----- */
+
+  function lehrerPlaeneVon(fachId) {
+    return (window.LEHRERPLAENE || []).filter(function (lp) { return lp.fach === fachId; });
+  }
+
+  function lehrerPlanKarte(lp) {
+    var fortschritt = ladeFortschritt();
+    var hakAlle = window.Plan.laden().bauplaene;
+    return '<section class="card lehrer-plan"><h2>🧭 ' + esc(lp.titel) + "</h2>" +
+      "<p>" + quelleBadge("lehrer", lp.quellenangabe) + (lp.datum ? ' <span class="badge badge-kapitel">Termin: ' + esc(datumDe(lp.datum)) + "</span>" : "") + "</p>" +
+      (lp.text ? '<p class="klein">' + lp.text + "</p>" : "") +
+      '<ul class="lehrer-teile">' + lp.teile.map(function (teil) {
+        return "<li><strong>" + esc(teil.titel) + "</strong>" + (teil.text ? "<small>" + teil.text + "</small>" : "") +
+          '<span class="lehrer-links">' + teil.ids.map(function (id) {
+            var t = findTest(id);
+            if (t) {
+              var p = fortschritt[id];
+              return '<a class="chip' + (p ? " chip-ok" : "") + '" href="#/test/' + esc(id) + '">' + (p ? "✓ " : "") + esc(t.titel.replace(/^Vokabeln: /, "📚 ")) +
+                (p ? " · " + p.best + " %" : "") + "</a>";
+            }
+            var bp = findBauplan(id);
+            if (bp) {
+              var n = (hakAlle[id] || []).length;
+              return '<a class="chip' + (n === bp.checkliste.length ? " chip-ok" : "") + '" href="#/bauplan/' + esc(id) + '">✍️ ' + esc(bp.titel) + "</a>";
+            }
+            return "";
+          }).join("") + "</span></li>";
+      }).join("") + "</ul></section>";
   }
 
   /* ----- Neue Klassenarbeit: Checkliste fotografieren ----- */
@@ -1299,9 +1464,11 @@
       '<h1>✍️ ' + esc(bp.titel) + "</h1><p>" + quelleBadge(bp.quelle, bp.quellenangabe) +
       (kap ? ' <span class="badge badge-kapitel">Kap. ' + esc(kap.nr) + ": " + esc(kap.titel) + "</span>" : "") + "</p>" +
       '<p class="unterzeile">🎯 ' + esc(bp.ziel) + "</p>" +
+      bauplanExtrasOben(bp) +
       '<h2 class="abschnitt">So baust du den Text auf</h2><ol class="bauplan-schritte">' +
       bp.schritte.map(function (s) { return '<li class="card"><strong>' + esc(s.titel) + "</strong><p>" + s.text + "</p></li>"; }).join("") +
       "</ol>" +
+      bauplanExtrasUnten(bp) +
       '<h2 class="abschnitt">Checkliste: Hast du an alles gedacht?</h2>' +
       '<p class="klein">Lies deinen Text durch und hak ab, was schon passt. Die App bewertet deinen Text nicht.</p>' +
       '<div class="card checkliste">' +
@@ -1309,10 +1476,76 @@
         return '<label class="check"><input type="checkbox" data-bp="' + esc(id) + '" value="' + i + '"' + (hak.indexOf(i) !== -1 ? " checked" : "") + "><span>" + esc(c) + "</span></label>";
       }).join("") + "</div>" +
       '<p id="bp-status" class="bp-status">' + bauplanStatus(bp, hak) + "</p>" +
+      (bp.muster ? '<details class="card muster"><summary>👀 Mustertext ansehen <small>(erst selbst schreiben!)</small></summary>' +
+        '<div class="muster-text"' + (bp.sprache ? ' lang="' + bp.sprache + '"' : "") + ">" + bp.muster + "</div>" +
+        (bp.musterHinweis ? '<p class="klein">' + bp.musterHinweis + "</p>" : "") + "</details>" : "") +
       '<div class="actions"><button type="button" class="btn btn-ghost" data-bp-reset="' + esc(id) + '">Häkchen zurücksetzen</button>' +
-      '<a class="btn btn-ghost" href="#/fach/' + f.id + '/hausaufgabe">Zurück zum Fach</a></div>';
+      '<a class="btn btn-ghost" href="#/fach/' + f.id + '/klassenarbeit">Zurück zum Fach</a></div>';
     return html;
   }
+
+  /* Zusätze für Mediation und Creative Writing (Englisch): Aufgabe, Material, Übung, Ideen, Hilfen, Schreibfeld */
+  var TEXTE_KEY = "lern-texte-v1";
+  function ladeTexte() { try { return JSON.parse(localStorage.getItem(TEXTE_KEY)) || {}; } catch (e) { return {}; } }
+  function speichereText(id, text) {
+    var t = ladeTexte();
+    if (text.trim()) t[id] = text; else delete t[id];
+    try { localStorage.setItem(TEXTE_KEY, JSON.stringify(t)); } catch (e) { /* privat-Modus */ }
+  }
+  function woerterZaehlen(text) { var m = String(text).trim().match(/\S+/g); return m ? m.length : 0; }
+
+  function bauplanExtrasOben(bp) {
+    var lang = bp.sprache ? ' lang="' + bp.sprache + '"' : "";
+    var html = "";
+    if (bp.aufgabe) html += '<section class="card bp-aufgabe"><h2>Your task</h2><div' + lang + ">" + bp.aufgabe + "</div></section>";
+    if (bp.material) {
+      html += '<section class="card bp-material"><h2>📄 ' + esc(bp.material.titel || "Material") + "</h2>" +
+        '<div lang="' + (bp.material.sprache || "de") + '">' + bp.material.text + "</div></section>";
+    }
+    if (bp.uebung) {
+      var t = findTest(bp.uebung);
+      if (t) {
+        var p = ladeFortschritt()[t.id];
+        html += '<a class="card aktion-karte" href="#/test/' + esc(t.id) + '"><span class="abz-icon" aria-hidden="true">🎯</span>' +
+          "<span><strong>Schritt 1: " + esc(t.titel) + "</strong><small>" + esc(t.beschreibung || "") +
+          (p ? " · Bestes Ergebnis: " + p.best + " %" : "") + "</small></span></a>";
+      }
+    }
+    return html;
+  }
+
+  function bauplanExtrasUnten(bp) {
+    var lang = bp.sprache ? ' lang="' + bp.sprache + '"' : "";
+    var html = "";
+    if (bp.ideen && bp.ideen.length) {
+      html += '<h2 class="abschnitt">Need ideas? Ask yourself …</h2><div class="card"><ul class="bp-ideen"' + lang + ">" +
+        bp.ideen.map(function (i) { return "<li>" + i + "</li>"; }).join("") + "</ul></div>";
+    }
+    (bp.hilfen || []).forEach(function (h) {
+      html += '<details class="card bp-hilfe"><summary>' + esc(h.titel) + "</summary><ul" + lang + ">" +
+        h.punkte.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul></details>";
+    });
+    if (bp.schreiben) {
+      var text = ladeTexte()[bp.id] || "";
+      var ziel = bp.schreiben.woerter;
+      html += '<h2 class="abschnitt">✏️ Dein Text</h2>' +
+        '<div class="card schreibfeld"><textarea id="bp-text" data-bp-text="' + esc(bp.id) + '" rows="12"' + lang +
+        ' spellcheck="false" placeholder="' + esc(bp.schreiben.platzhalter || "Schreib hier …") + '">' + esc(text) + "</textarea>" +
+        '<p class="klein"><span id="bp-woerter">' + woerterZaehlen(text) + "</span> Wörter" + (ziel ? " · Ziel: etwa " + ziel : "") +
+        ". Wird nur auf diesem Gerät gespeichert. Die Rechtschreibprüfung ist aus, damit du selbst aufpasst.</p></div>";
+    }
+    return html;
+  }
+
+  var textTimer = null;
+  app.addEventListener("input", function (ev) {
+    var ta = ev.target;
+    if (!ta || !ta.hasAttribute || !ta.hasAttribute("data-bp-text")) return;
+    var z = document.getElementById("bp-woerter");
+    if (z) z.textContent = woerterZaehlen(ta.value);
+    clearTimeout(textTimer);
+    textTimer = setTimeout(function () { speichereText(ta.getAttribute("data-bp-text"), ta.value); }, 400);
+  });
 
   /* ----- Weitermachen, wo ich war ----- */
 
@@ -1399,8 +1632,10 @@
 
   // 🔊 in der Wortliste
   app.addEventListener("click", function (ev) {
+    var pb = ev.target.closest ? ev.target.closest("[data-papa-senden],[data-papa-kopieren]") : null;
+    if (pb) { if (pb.hasAttribute("data-papa-senden")) papaSenden(); else papaKopieren(); return; }
     var b = ev.target.closest ? ev.target.closest("[data-sprich]") : null;
-    if (b) sprich(b.getAttribute("data-sprich"), "fr");
+    if (b) sprich(b.getAttribute("data-sprich"), b.getAttribute("data-sprache") || "fr");
   });
 
   // Klicks und Häkchen auf den neuen Seiten
@@ -1475,10 +1710,12 @@
     else if (teile[0] === "bauplan") app.innerHTML = seiteBauplan(teile[1]);
     else if (teile[0] === "fehler") app.innerHTML = seiteFehler();
     else if (teile[0] === "eltern") app.innerHTML = seiteEltern();
+    else if (teile[0] === "papa") seitePapa(teile[1]);
     else if (teile[0] === "einstellungen") { app.innerHTML = seiteEinstellungen(); verbindeEinstellungen(); }
     else app.innerHTML = seiteNichtGefunden();
 
-    window.Plan.merkeOrt(location.hash, Date.now());
+    if (teile[0] !== "papa") window.Plan.merkeOrt(location.hash, Date.now());
+    bereitePapaLinkVor();
     if (!document.getElementById("eingabe")) app.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
