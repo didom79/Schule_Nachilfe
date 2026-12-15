@@ -34,7 +34,7 @@
     { id: "serie-30", icon: "👑", name: "Unaufhaltsam", text: "30 Tage am Stück geübt" },
     { id: "perfekt", icon: "🏆", name: "Volltreffer", text: "Einen ganzen Test mit 100 % geschafft" },
     { id: "alle-faecher", icon: "🌍", name: "Allrounder", text: "Jedes Fach mindestens einmal geübt" },
-    { id: "fehler-10", icon: "🛠️", name: "Fehler-Killer", text: "10 Fehler beim Wiederholen ausgebügelt" }
+    { id: "fehler-10", icon: "🛠️", name: "Fehler-Killer", text: "10 Fragen aus „Meine Fehler“ ausgebügelt" }
   ];
 
   var FARBEN = [
@@ -89,7 +89,9 @@
       serie: { tage: 0, beste: 0, letzterTag: null, joker: [] },
       abzeichen: {},
       faecher: {},
-      fehlerAusgebuegelt: 0
+      fehlerAusgebuegelt: 0,
+      fehler: {},
+      verlauf: {}
     };
   }
 
@@ -101,7 +103,9 @@
       serie: Object.assign({}, leer.serie, z.serie || {}),
       abzeichen: z.abzeichen || {},
       faecher: z.faecher || {},
-      fehlerAusgebuegelt: z.fehlerAusgebuegelt || 0
+      fehlerAusgebuegelt: z.fehlerAusgebuegelt || 0,
+      fehler: z.fehler || {},
+      verlauf: z.verlauf || {}
     };
   }
 
@@ -189,8 +193,14 @@
     if (lauf.wiederholung) xp = Math.ceil(xp / 2);
     z.xp += xp;
 
-    z.faecher[lauf.fach] = (z.faecher[lauf.fach] || 0) + 1;
-    if (!lauf.vollerTest) z.fehlerAusgebuegelt += lauf.richtig;
+    if (lauf.fach) z.faecher[lauf.fach] = (z.faecher[lauf.fach] || 0) + 1;
+
+    // Verlauf pro Tag (für die Eltern-Übersicht), die letzten 60 Tage
+    var heute = tagKey(jetzt);
+    var v = z.verlauf[heute] || { tests: 0, richtig: 0, fragen: 0, xp: 0 };
+    v.tests++; v.richtig += lauf.richtig; v.fragen += lauf.gesamt; v.xp += xp;
+    z.verlauf[heute] = v;
+    Object.keys(z.verlauf).sort().slice(0, -60).forEach(function (k) { delete z.verlauf[k]; });
 
     var serie = serieZaehlen(z, jetzt);
 
@@ -219,6 +229,32 @@
       neueAbzeichen: neue,
       serie: serie
     };
+  }
+
+  /* ---------- Meine Fehler ---------- */
+
+  /*
+   * Jede falsch beantwortete Frage kommt in "Meine Fehler" (Schlüssel "testId#index").
+   * Sie verschwindet erst, wenn sie an 2 verschiedenen Tagen richtig beantwortet wurde.
+   * Eine neue falsche Antwort setzt die richtigen Tage wieder auf null.
+   */
+  var FEHLER_TAGE_NOETIG = 2;
+
+  function antwortGemerkt(z, key, richtig, jetzt) {
+    var heute = tagKey(jetzt);
+    var eintrag = z.fehler[key];
+    if (!richtig) {
+      z.fehler[key] = { seit: eintrag ? eintrag.seit : heute, tage: [] };
+      return { neu: !eintrag, entfernt: false };
+    }
+    if (!eintrag) return { neu: false, entfernt: false };
+    if (eintrag.tage.indexOf(heute) === -1) eintrag.tage.push(heute);
+    if (eintrag.tage.length >= FEHLER_TAGE_NOETIG) {
+      delete z.fehler[key];
+      z.fehlerAusgebuegelt++;
+      return { neu: false, entfernt: true };
+    }
+    return { neu: false, entfernt: false, nochTage: FEHLER_TAGE_NOETIG - eintrag.tage.length, heuteSchon: true };
   }
 
   /* ---------- Speicher ---------- */
@@ -251,6 +287,8 @@
     levelInfo: levelInfo,
     serieStatus: serieStatus,
     testAbgeschlossen: testAbgeschlossen,
+    antwortGemerkt: antwortGemerkt,
+    FEHLER_TAGE_NOETIG: FEHLER_TAGE_NOETIG,
     laden: function () { return normalisiereZustand(lese(SPIEL_KEY)); },
     speichern: function (z) { schreibe(SPIEL_KEY, z); },
     ladeEinstellungen: ladeEinstellungen,

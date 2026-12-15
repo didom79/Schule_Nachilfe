@@ -163,6 +163,7 @@
       '<strong class="stat-wert">🏅 ' + anzahlAbz + " / " + window.Spiel.ABZEICHEN.length + "</strong>" +
       "<p>Alle ansehen →</p></a>" +
       "</section>" +
+      fehlerBanner(meineFehler(z).length) +
       '<h2 class="abschnitt">Fächer</h2><section class="grid">';
     window.FAECHER.forEach(function (f) {
       var tests = testsVon(f.id);
@@ -177,6 +178,13 @@
     });
     html += "</section>";
     return html;
+  }
+
+  function fehlerBanner(n) {
+    if (!n) return "";
+    return '<a class="card fehler-banner" href="#/fehler"><span class="abz-icon" aria-hidden="true">🛠️</span>' +
+      "<span><strong>" + n + (n === 1 ? " Frage" : " Fragen") + " in „Meine Fehler“</strong>" +
+      "<small>Kurz üben und ausbügeln →</small></span></a>";
   }
 
   function seiteErfolge() {
@@ -288,7 +296,13 @@
     var fortschritt = ladeFortschritt();
     var tests = testsVon(fachId);
     var html = '<nav class="crumbs"><a href="#/">Fächer</a> › ' + esc(f.name) + "</nav>" +
-      '<h1 class="fach-titel" style="--fach:' + f.farbe + '">' + f.icon + " " + esc(f.name) + "</h1>";
+      '<h1 class="fach-titel" style="--fach:' + f.farbe + '">' + f.icon + " " + esc(f.name) + "</h1>"
+    var offen = meineFehler().filter(function (x) { return x.test.fach === fachId; }).length;
+    if (offen) {
+      html += '<a class="card fehler-banner" href="#/fehler/ueben/' + f.id + '"><span class="abz-icon" aria-hidden="true">🛠️</span>' +
+        "<span><strong>" + offen + (offen === 1 ? " Frage" : " Fragen") + " aus " + esc(f.name) + " in „Meine Fehler“</strong>" +
+        "<small>Jetzt üben →</small></span></a>";
+    }
     if (!tests.length) {
       html += '<p class="leer">Hier gibt es noch keine Tests. Schick ein Foto von Buchseite, Checkliste oder Arbeitsblatt, dann kommt ein Test dazu.</p>';
       return html;
@@ -356,43 +370,251 @@
     return '<h1>Seite nicht gefunden</h1><p><a href="#/">Zurück zu den Fächern</a></p>';
   }
 
+  /* ---------- Meine Fehler ---------- */
+
+  function seiteFehler() {
+    var liste = meineFehler();
+    var noetig = window.Spiel.FEHLER_TAGE_NOETIG;
+    var html = '<nav class="crumbs"><a href="#/">Start</a> › Meine Fehler</nav><h1>🛠️ Meine Fehler</h1>' +
+      '<p class="hinweis">Jede falsch beantwortete Frage landet hier. Sie verschwindet erst, wenn du sie an ' + noetig +
+      " verschiedenen Tagen richtig beantwortest. So sitzt es wirklich.</p>";
+    if (!liste.length) {
+      return html + '<section class="card leer-karte"><p class="gross-emoji">🎉</p><p><b>Keine offenen Fehler!</b></p>' +
+        '<p class="hinweis">Mach einen Test. Was du falsch hast, kannst du hier später gezielt üben.</p>' +
+        '<a class="btn" href="#/">Zu den Fächern</a></section>';
+    }
+    html += '<div class="actions"><a class="btn" href="#/fehler/ueben">Alle ' + liste.length + " üben</a></div>";
+    window.FAECHER.forEach(function (f) {
+      var vomFach = liste.filter(function (x) { return x.test.fach === f.id; });
+      if (!vomFach.length) return;
+      html += '<section class="card fehler-fach" style="--fach:' + f.farbe + '"><div class="fehler-fach-kopf">' +
+        "<h2>" + f.icon + " " + esc(f.name) + ' <span class="badge badge-score">' + vomFach.length + "</span></h2>" +
+        '<a class="btn btn-small" href="#/fehler/ueben/' + f.id + '">Üben</a></div><ul class="fehler-liste">' +
+        vomFach.map(function (x) {
+          var q = x.test.fragen[x.idx];
+          var tage = x.eintrag.tage.length;
+          return "<li><span>" + q.frage + '</span><br><small class="hinweis">' + esc(x.test.titel) + " · " +
+            (tage ? "✅ " + tage + " von " + noetig + " Tagen richtig" : "seit " + datumDe(x.eintrag.seit)) + "</small></li>";
+        }).join("") + "</ul></section>";
+    });
+    return html;
+  }
+
+  /* ---------- Eltern-Übersicht ---------- */
+
+  var WOCHENTAGE = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+
+  function seiteEltern() {
+    var z = window.Spiel.laden();
+    var fortschritt = ladeFortschritt();
+    var lv = window.Spiel.levelInfo(z.xp);
+    var st = window.Spiel.serieStatus(z, new Date());
+    var fehler = meineFehler(z);
+    var einst = window.Spiel.ladeEinstellungen();
+
+    // letzte 14 Tage
+    var tage = [];
+    for (var i = 13; i >= 0; i--) {
+      var d = new Date(); d.setDate(d.getDate() - i);
+      var key = window.Spiel.tagKey(d);
+      tage.push({ key: key, wt: WOCHENTAGE[d.getDay()], nr: d.getDate(), v: z.verlauf[key] || { tests: 0, richtig: 0, fragen: 0 } });
+    }
+    var max = Math.max(1, Math.max.apply(null, tage.map(function (t) { return t.v.tests; })));
+    var woche = tage.slice(7).reduce(function (s, t) {
+      s.tests += t.v.tests; s.richtig += t.v.richtig; s.fragen += t.v.fragen; if (t.v.tests) s.tage++; return s;
+    }, { tests: 0, richtig: 0, fragen: 0, tage: 0 });
+
+    var html = '<nav class="crumbs"><a href="#/">Start</a> › Für Eltern</nav>' +
+      "<h1>👪 Übersicht für Eltern</h1>" +
+      '<p class="hinweis">So übt ' + esc(einst.name || "Ihr Kind") + '. Alle Daten liegen nur auf diesem Gerät.</p>' +
+      '<section class="eltern-zahlen">' +
+      zahlKarte("Letzte 7 Tage", woche.tests + (woche.tests === 1 ? " Test" : " Tests"), "an " + woche.tage + " von 7 Tagen") +
+      zahlKarte("Trefferquote (7 Tage)", woche.fragen ? Math.round(woche.richtig / woche.fragen * 100) + " %" : "–", woche.richtig + " von " + woche.fragen + " Fragen") +
+      zahlKarte("Lern-Serie", "🔥 " + st.tage, "Rekord: " + (st.beste || 0) + " Tage") +
+      zahlKarte("Level " + lv.nr, esc(lv.name), lv.xp + " XP") +
+      zahlKarte("Offene Fehler", "🛠️ " + fehler.length, z.fehlerAusgebuegelt + " schon ausgebügelt") +
+      zahlKarte("Zuletzt geübt", z.serie.letzterTag ? datumDe(z.serie.letzterTag) : "noch nie", Object.keys(z.abzeichen).length + " Abzeichen") +
+      "</section>" +
+      '<section class="card"><h2>Tests pro Tag (14 Tage)</h2><div class="verlauf" role="list">' +
+      tage.map(function (t) {
+        var h = Math.round(t.v.tests / max * 100);
+        var label = datumDe(t.key) + ": " + t.v.tests + (t.v.tests === 1 ? " Test" : " Tests") +
+          (t.v.fragen ? ", " + t.v.richtig + " von " + t.v.fragen + " richtig" : "");
+        return '<div class="verlauf-tag" role="listitem" title="' + label + '" aria-label="' + label + '">' +
+          '<span class="verlauf-zahl">' + (t.v.tests || "") + "</span>" +
+          '<span class="verlauf-saeule"><span style="height:' + h + '%"></span></span>' +
+          "<small>" + t.wt + "<br>" + t.nr + "</small></div>";
+      }).join("") + "</div>" +
+      (z.verlauf && Object.keys(z.verlauf).length ? "" : '<p class="hinweis">Der Verlauf wird ab jetzt aufgezeichnet.</p>') +
+      "</section>" +
+      '<h2 class="abschnitt">Ergebnisse pro Fach</h2>';
+
+    window.FAECHER.forEach(function (f) {
+      var tests = testsVon(f.id);
+      if (!tests.length) return;
+      var offen = fehler.filter(function (x) { return x.test.fach === f.id; }).length;
+      html += '<section class="card eltern-fach" style="--fach:' + f.farbe + '">' +
+        '<h3 class="fach-titel">' + f.icon + " " + esc(f.name) +
+        (offen ? ' <span class="badge badge-extra">' + offen + " offene Fehler</span>" : "") + "</h3>" +
+        '<div class="tabelle-wrap"><table class="tabelle"><thead><tr><th>Test</th><th>Bestes</th><th>Letztes</th><th>Versuche</th><th>Zuletzt</th></tr></thead><tbody>' +
+        tests.map(function (t) {
+          var p = fortschritt[t.id];
+          if (!p) return "<tr><td>" + esc(t.titel) + '</td><td colspan="4" class="hinweis">noch nicht geübt</td></tr>';
+          return "<tr><td>" + esc(t.titel) + "</td><td>" + noteBadge(p.best) + "</td><td>" + noteBadge(p.letzte != null ? p.letzte : p.best) +
+            "</td><td>" + (p.versuche || 1) + "</td><td>" + (p.datum ? datumDe(window.Spiel.tagKey(new Date(p.datum))) : "–") + "</td></tr>";
+        }).join("") + "</tbody></table></div></section>";
+    });
+    return html;
+  }
+
+  function zahlKarte(titel, wert, unter) {
+    return '<div class="card zahl"><span class="stat-label">' + titel + '</span><strong class="stat-wert">' + wert +
+      "</strong><small>" + unter + "</small></div>";
+  }
+
+  function noteBadge(prozent) {
+    var klasse = prozent >= 80 ? "badge-buch" : prozent >= 50 ? "badge-extra" : "badge-schlecht";
+    return '<span class="badge ' + klasse + '">' + prozent + " %</span>";
+  }
+
   /* ---------- Quiz ---------- */
 
   var quiz = null;
+
+  function fehlerKey(t, idx) { return t.id + "#" + idx; }
+
+  // Alle gültigen Einträge aus "Meine Fehler" als { test, idx, eintrag }
+  function meineFehler(z) {
+    z = z || window.Spiel.laden();
+    return Object.keys(z.fehler).map(function (key) {
+      var teile = key.split("#");
+      var t = findTest(teile[0]);
+      var idx = parseInt(teile[1], 10);
+      if (!t || !t.fragen[idx]) return null;
+      return { test: t, idx: idx, eintrag: z.fehler[key] };
+    }).filter(Boolean);
+  }
 
   function starteQuiz(testId, nurIndizes) {
     var t = findTest(testId);
     if (!t) { app.innerHTML = seiteNichtGefunden(); return; }
     var indizes = nurIndizes || t.fragen.map(function (_, i) { return i; });
-    quiz = {
+    neuesQuiz({
       test: t,
-      reihenfolge: indizes,
-      pos: 0,
-      richtig: 0,
-      falsch: [],
-      beantwortet: false,
+      fragen: indizes.map(function (i) { return { test: t, idx: i }; }),
       fehlerRunde: !!nurIndizes,
-      wiederholung: !!nurIndizes || !!ladeFortschritt()[testId],
-      optionen: null
-    };
+      wiederholung: !!nurIndizes || !!ladeFortschritt()[testId]
+    });
+  }
+
+  function starteFehlerQuiz(fachId) {
+    var liste = meineFehler().filter(function (f) { return !fachId || f.test.fach === fachId; });
+    if (!liste.length) { app.innerHTML = seiteFehler(); return; }
+    neuesQuiz({
+      test: null,
+      fach: fachId || null,
+      fragen: shuffle(liste).slice(0, 15).map(function (f) { return { test: f.test, idx: f.idx }; }),
+      fehlerRunde: true,
+      meineFehlerRunde: true,
+      wiederholung: true
+    });
+  }
+
+  function neuesQuiz(daten) {
+    quiz = Object.assign({ pos: 0, richtig: 0, falsch: [], beantwortet: false, optionen: null, ausgebuegelt: 0 }, daten);
     zeigeFrage();
   }
 
-  function zeigeFrage() {
-    var t = quiz.test;
-    var f = fach(t.fach);
-    var idx = quiz.reihenfolge[quiz.pos];
-    var q = t.fragen[idx];
-    quiz.beantwortet = false;
+  function aktuelle() { return quiz.fragen[quiz.pos]; }
 
-    var fortschritt = Math.round((quiz.pos / quiz.reihenfolge.length) * 100);
-    var html = '<nav class="crumbs"><a href="#/">Fächer</a> › <a href="#/fach/' + f.id + '">' + esc(f.name) + "</a> › " + esc(t.titel) + "</nav>" +
+  function crumbsQuiz(rest) {
+    if (quiz.meineFehlerRunde) return '<nav class="crumbs"><a href="#/">Start</a> › <a href="#/fehler">Meine Fehler</a> › ' + rest + "</nav>";
+    var f = fach(quiz.test.fach);
+    return '<nav class="crumbs"><a href="#/">Fächer</a> › <a href="#/fach/' + f.id + '">' + esc(f.name) + "</a> › " + rest + "</nav>";
+  }
+
+  /* ---------- Vorlesen (Sprachausgabe des Geräts) ---------- */
+
+  var kannSprechen = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+
+  function sprachVon(t, q) {
+    if (q.sprache === "fr" || q.sprache === "en") return q.sprache;
+    if (t.fach === "franzoesisch") return "fr";
+    if (t.fach === "englisch") return "en";
+    return null;
+  }
+
+  function nurText(html) {
+    var d = document.createElement("div");
+    d.innerHTML = String(html).replace(/<i>[\s\S]*?<\/i>/g, "");
+    return d.textContent.replace(/\s+/g, " ").trim();
+  }
+
+  function loesungRoh(q) {
+    if (q.typ === "auswahl") return nurText(q.optionen[q.richtig]);
+    if (q.typ === "eingabe") return q.antworten[0];
+    return null;
+  }
+
+  // Was vorgelesen wird: vorher = Aufgabe, nachher = Lösung bzw. vollständiger Satz
+  function vorleseTexte(q) {
+    var loesung = loesungRoh(q);
+    if (/_{2,}/.test(q.frage)) {
+      var satz = nurText(q.frage);
+      var luecken = satz.match(/_{2,}/g).length;
+      var teile = loesung ? loesung.split("…").map(function (s) { return s.trim(); }) : [];
+      var i = 0;
+      var voll = loesung ? satz.replace(/_{2,}/g, function () {
+        var teil = teile.length === luecken ? teile[i++] : loesung;
+        return teil;
+      }) : null;
+      return { vorher: satz.replace(/_{2,}/g, " … "), nachher: voll };
+    }
+    if (q.typ === "wahrfalsch") {
+      var zitat = q.frage.match(/„([^“]+)“/);
+      // Nach der Antwort nicht vorlesen: der Satz kann absichtlich falsch sein
+      return { vorher: zitat ? zitat[1] : null, nachher: null };
+    }
+    var fett = q.frage.match(/<b>([^<]+)<\/b>/);
+    return { vorher: fett ? fett[1] : null, nachher: loesung };
+  }
+
+  function sprich(text, sprache) {
+    if (!kannSprechen || !text) return;
+    var synth = window.speechSynthesis;
+    synth.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = sprache === "fr" ? "fr-FR" : "en-GB";
+    var stimme = synth.getVoices().filter(function (v) { return v.lang && v.lang.toLowerCase().indexOf(sprache) === 0; });
+    var genau = stimme.filter(function (v) { return v.lang.replace("_", "-") === u.lang; });
+    if (genau.length || stimme.length) u.voice = (genau[0] || stimme[0]);
+    u.rate = 0.9;
+    synth.speak(u);
+  }
+
+  function lautsprecher(id, label) {
+    return '<button type="button" class="vorlesen" id="' + id + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">🔊</button>';
+  }
+
+  function zeigeFrage() {
+    var item = aktuelle();
+    var t = item.test;
+    var f = fach(t.fach);
+    var q = t.fragen[item.idx];
+    quiz.beantwortet = false;
+    var sprache = kannSprechen ? sprachVon(t, q) : null;
+    var lesen = sprache ? vorleseTexte(q) : {};
+
+    var fortschritt = Math.round((quiz.pos / quiz.fragen.length) * 100);
+    var html = crumbsQuiz(quiz.meineFehlerRunde ? "Üben" : esc(t.titel)) +
       '<div class="progress" role="progressbar" aria-valuenow="' + fortschritt + '" aria-valuemin="0" aria-valuemax="100">' +
       '<div style="width:' + fortschritt + '%;background:' + f.farbe + '"></div></div>' +
-      '<p class="zaehler">Frage ' + (quiz.pos + 1) + " von " + quiz.reihenfolge.length +
+      '<p class="zaehler">Frage ' + (quiz.pos + 1) + " von " + quiz.fragen.length +
+      (quiz.meineFehlerRunde ? " · " + f.icon + " " + esc(f.name) + ": " + esc(t.titel) : "") +
       (q.quelle && q.quelle !== t.quelle ? " · " + quelleBadge(q.quelle, q.quellenangabe) : "") + "</p>" +
       '<form class="card frage" id="frage-form" autocomplete="off">' +
-      '<h2 class="frage-text">' + q.frage + "</h2>";
+      '<div class="frage-kopf"><h2 class="frage-text">' + q.frage + "</h2>" +
+      (lesen.vorher ? lautsprecher("vorlesen-frage", "Vorlesen") : "") + "</div>";
 
     if (q.typ === "auswahl") {
       quiz.optionen = shuffle(q.optionen.map(function (text, i) { return { text: text, i: i }; }));
@@ -429,6 +651,9 @@
       if (quiz.beantwortet) { weiter(); } else { auswerten(); }
     });
 
+    var vorBtn = document.getElementById("vorlesen-frage");
+    if (vorBtn) vorBtn.addEventListener("click", function () { sprich(lesen.vorher, sprache); });
+
     var eingabe = document.getElementById("eingabe");
     if (eingabe) {
       eingabe.focus();
@@ -444,8 +669,9 @@
   }
 
   function auswerten() {
-    var t = quiz.test;
-    var idx = quiz.reihenfolge[quiz.pos];
+    var item = aktuelle();
+    var t = item.test;
+    var idx = item.idx;
     var q = t.fragen[idx];
     var form = document.getElementById("frage-form");
     var fb = document.getElementById("feedback");
@@ -463,6 +689,12 @@
     var ergebnis = pruefe(q, wert);
     quiz.beantwortet = true;
 
+    // In "Meine Fehler" merken bzw. abhaken
+    var z = window.Spiel.laden();
+    var merk = window.Spiel.antwortGemerkt(z, fehlerKey(t, idx), ergebnis.status === "richtig", new Date());
+    window.Spiel.speichern(z);
+    if (merk.entfernt) quiz.ausgebuegelt++;
+
     var loesungText = "";
     if (q.typ === "auswahl") loesungText = q.optionen[q.richtig];
     else if (q.typ === "wahrfalsch") loesungText = q.richtig ? "Richtig" : "Falsch";
@@ -474,25 +706,38 @@
       kopf = '<p class="ok">✅ Richtig! <span class="xp-plus">+' + (quiz.wiederholung ? window.Spiel.XP_PRO_RICHTIG / 2 : window.Spiel.XP_PRO_RICHTIG) + " XP</span></p>";
       window.Effekte.ton("richtig");
     } else if (ergebnis.status === "akzent") {
-      quiz.falsch.push(idx);
+      quiz.falsch.push(item);
       window.Effekte.ton("falsch");
       kopf = '<p class="fast">🟡 Fast! Achte auf Akzente und Sonderzeichen (é, è, ç, ä, ö …). Richtig geschrieben: <strong>' + loesungText + "</strong></p>";
     } else if (ergebnis.status === "gross") {
-      quiz.falsch.push(idx);
+      quiz.falsch.push(item);
       window.Effekte.ton("falsch");
       kopf = '<p class="fast">🟡 Fast! Achte auf Groß- und Kleinschreibung. Richtig: <strong>' + loesungText + "</strong></p>";
     } else {
-      quiz.falsch.push(idx);
+      quiz.falsch.push(item);
       window.Effekte.ton("falsch");
       kopf = '<p class="nok">❌ Leider falsch. Richtig ist: <strong>' + loesungText + "</strong></p>";
     }
+
+    var merkText = "";
+    if (merk.entfernt) merkText = '<p class="merk merk-weg">🛠️ Ausgebügelt! Diese Frage ist aus „Meine Fehler“ raus.</p>';
+    else if (merk.heuteSchon) merkText = '<p class="merk">🛠️ Gut! Noch an einem anderen Tag richtig, dann ist sie aus „Meine Fehler“ raus.</p>';
+    else if (merk.neu) merkText = '<p class="merk">📌 Kommt in „Meine Fehler“, damit du sie später nochmal übst.</p>';
+
+    var sprache = kannSprechen ? sprachVon(t, q) : null;
+    var nachher = sprache ? vorleseTexte(q).nachher : null;
 
     var regelLink = (typeof q.regel === "number" && t.regeln && t.regeln[q.regel])
       ? '<details class="regel-mini"><summary>Regel: ' + esc(t.regeln[q.regel].titel) + "</summary><p>" + t.regeln[q.regel].text + "</p></details>"
       : "";
 
     fb.className = "feedback feedback-" + ergebnis.status;
-    fb.innerHTML = kopf + (q.erklaerung ? '<p class="erklaerung">' + q.erklaerung + "</p>" : "") + regelLink;
+    fb.innerHTML = kopf +
+      (nachher ? '<p class="anhoeren">' + lautsprecher("vorlesen-loesung", "Lösung anhören") + ' <span lang="' + sprache + '">' + esc(nachher) + "</span></p>" : "") +
+      (q.erklaerung ? '<p class="erklaerung">' + q.erklaerung + "</p>" : "") + regelLink + merkText;
+
+    var losBtn = document.getElementById("vorlesen-loesung");
+    if (losBtn) losBtn.addEventListener("click", function () { sprich(nachher, sprache); });
 
     // Auswahl sperren und markieren
     Array.prototype.forEach.call(form.querySelectorAll("input"), function (inp) { inp.disabled = true; });
@@ -507,20 +752,26 @@
     }
 
     var btn = document.getElementById("pruefen-btn");
-    btn.textContent = quiz.pos + 1 < quiz.reihenfolge.length ? "Weiter →" : "Ergebnis ansehen";
+    btn.textContent = quiz.pos + 1 < quiz.fragen.length ? "Weiter →" : "Ergebnis ansehen";
     btn.focus();
   }
 
   function weiter() {
+    if (kannSprechen) window.speechSynthesis.cancel();
     quiz.pos++;
-    if (quiz.pos < quiz.reihenfolge.length) { zeigeFrage(); window.scrollTo(0, 0); }
+    if (quiz.pos < quiz.fragen.length) { zeigeFrage(); window.scrollTo(0, 0); }
     else zeigeErgebnis();
+  }
+
+  function loesungAnzeige(q) {
+    return q.typ === "auswahl" ? q.optionen[q.richtig] :
+      q.typ === "wahrfalsch" ? (q.richtig ? "Richtig" : "Falsch") :
+      q.typ === "zahl" ? String(q.richtig).replace(".", ",") : esc(q.antworten[0]);
   }
 
   function zeigeErgebnis() {
     var t = quiz.test;
-    var f = fach(t.fach);
-    var gesamt = quiz.reihenfolge.length;
+    var gesamt = quiz.fragen.length;
     var prozent = Math.round((quiz.richtig / gesamt) * 100);
     var vollerTest = !quiz.fehlerRunde;
     var schonGemacht = quiz.wiederholung;
@@ -528,7 +779,7 @@
 
     var z = window.Spiel.laden();
     var belohnung = window.Spiel.testAbgeschlossen(z, {
-      fach: t.fach, richtig: quiz.richtig, gesamt: gesamt,
+      fach: t ? t.fach : quiz.fach, richtig: quiz.richtig, gesamt: gesamt,
       vollerTest: vollerTest, wiederholung: schonGemacht
     }, new Date(), faecherMitTests());
     window.Spiel.speichern(z);
@@ -539,34 +790,45 @@
       prozent >= 60 ? "Gut gemacht! Übe die Fehler noch einmal." :
       "Nicht schlimm. Lies die Regeln und versuch es nochmal. 🙂";
 
-    var html = '<nav class="crumbs"><a href="#/">Fächer</a> › <a href="#/fach/' + f.id + '">' + esc(f.name) + "</a> › Ergebnis</nav>" +
+    var html = crumbsQuiz("Ergebnis") +
       '<section class="card ergebnis"><h1>' + quiz.richtig + " von " + gesamt + " richtig (" + prozent + " %)</h1>" +
       "<p>" + lob + "</p>" +
-      (vollerTest ? "" : '<p class="hinweis">Das war eine Fehler-Runde. Sie zählt nicht als Bestergebnis.</p>') +
+      (quiz.meineFehlerRunde ? '<p class="hinweis">Fehler-Training: ' + quiz.ausgebuegelt + (quiz.ausgebuegelt === 1 ? " Frage" : " Fragen") +
+        " ausgebügelt. Noch " + meineFehler(z).length + " in „Meine Fehler“.</p>"
+        : vollerTest ? "" : '<p class="hinweis">Das war eine Fehler-Runde. Sie zählt nicht als Bestergebnis.</p>') +
       belohnungHtml(belohnung, schonGemacht);
 
     if (quiz.falsch.length) {
       html += "<h2>Das solltest du nochmal anschauen</h2><ul class=\"fehler-liste\">" +
-        quiz.falsch.map(function (i) {
-          var q = t.fragen[i];
-          var loes = q.typ === "auswahl" ? q.optionen[q.richtig] :
-            q.typ === "wahrfalsch" ? (q.richtig ? "Richtig" : "Falsch") :
-            q.typ === "zahl" ? String(q.richtig).replace(".", ",") : esc(q.antworten[0]);
-          return "<li><span>" + q.frage + "</span><br><strong>Lösung:</strong> " + loes + "</li>";
+        quiz.falsch.map(function (it) {
+          var q = it.test.fragen[it.idx];
+          return "<li><span>" + q.frage + "</span><br><strong>Lösung:</strong> " + loesungAnzeige(q) + "</li>";
         }).join("") + "</ul>";
     }
 
-    html += '<div class="actions">' +
-      (quiz.falsch.length ? '<button class="btn" id="fehler-btn">Nur Fehler wiederholen</button>' : "") +
-      '<button class="btn btn-ghost" id="nochmal-btn">Ganzen Test nochmal</button>' +
-      '<a class="btn btn-ghost" href="#/spick/' + esc(t.id) + '">Spickzettel</a>' +
-      '<a class="btn btn-ghost" href="#/fach/' + f.id + '">Zurück zum Fach</a></div></section>';
+    var restFehler = meineFehler(z).length;
+    html += '<div class="actions">';
+    if (quiz.meineFehlerRunde) {
+      html += (restFehler ? '<button class="btn" id="fehler-weiter-btn">Weiter Fehler üben</button>' : "") +
+        '<a class="btn btn-ghost" href="#/fehler">Meine Fehler</a><a class="btn btn-ghost" href="#/">Start</a>';
+    } else {
+      var f = fach(t.fach);
+      html += (quiz.falsch.length ? '<button class="btn" id="fehler-btn">Nur Fehler wiederholen</button>' : "") +
+        '<button class="btn btn-ghost" id="nochmal-btn">Ganzen Test nochmal</button>' +
+        '<a class="btn btn-ghost" href="#/spick/' + esc(t.id) + '">Spickzettel</a>' +
+        '<a class="btn btn-ghost" href="#/fach/' + f.id + '">Zurück zum Fach</a>';
+    }
+    html += "</div></section>";
 
     app.innerHTML = html;
-    var falsch = quiz.falsch.slice();
+    var falsch = quiz.falsch.map(function (it) { return it.idx; });
+    var fachAuswahl = quiz.fach;
     var fehlerBtn = document.getElementById("fehler-btn");
     if (fehlerBtn) fehlerBtn.addEventListener("click", function () { starteQuiz(t.id, falsch); });
-    document.getElementById("nochmal-btn").addEventListener("click", function () { starteQuiz(t.id); });
+    var nochmalBtn = document.getElementById("nochmal-btn");
+    if (nochmalBtn) nochmalBtn.addEventListener("click", function () { starteQuiz(t.id); });
+    var weiterBtn = document.getElementById("fehler-weiter-btn");
+    if (weiterBtn) weiterBtn.addEventListener("click", function () { starteFehlerQuiz(fachAuswahl); });
     window.scrollTo(0, 0);
 
     var feiern = belohnung.perfekt || belohnung.levelAufstieg || belohnung.neueAbzeichen.length;
@@ -605,6 +867,7 @@
     var hash = location.hash.replace(/^#\/?/, "");
     var teile = hash.split("/").map(decodeURIComponent);
     quiz = null;
+    if (kannSprechen) window.speechSynthesis.cancel();
     Array.prototype.forEach.call(document.querySelectorAll(".konfetti"), function (k) { k.remove(); });
 
     if (!hash) app.innerHTML = seiteStart();
@@ -613,6 +876,9 @@
     else if (teile[0] === "spick") app.innerHTML = seiteSpick(teile[1]);
     else if (teile[0] === "test") starteQuiz(teile[1]);
     else if (teile[0] === "erfolge") app.innerHTML = seiteErfolge();
+    else if (teile[0] === "fehler" && teile[1] === "ueben") starteFehlerQuiz(teile[2]);
+    else if (teile[0] === "fehler") app.innerHTML = seiteFehler();
+    else if (teile[0] === "eltern") app.innerHTML = seiteEltern();
     else if (teile[0] === "einstellungen") { app.innerHTML = seiteEinstellungen(); verbindeEinstellungen(); }
     else app.innerHTML = seiteNichtGefunden();
 

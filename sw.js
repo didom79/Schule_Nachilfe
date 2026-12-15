@@ -4,7 +4,7 @@
  * und ohne Internet läuft die zuletzt geladene Version weiter.
  * Bei neuen Dateien in content/ die Liste unten ergänzen und CACHE hochzählen.
  */
-var CACHE = "lernseite-v2";
+var CACHE = "lernseite-v3";
 var DATEIEN = [
   "./",
   "index.html",
