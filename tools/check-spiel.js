@@ -24,7 +24,7 @@ test("XP: Wiederholung bringt die Hälfte (aufgerundet)", function () {
 test("XP: Fehler-Runde mit allen richtig bekommt keinen 100-%-Bonus", function () {
   var z = S.leererZustand();
   var r = S.testAbgeschlossen(z, { fach: "mathe", richtig: 2, gesamt: 2, vollerTest: false, wiederholung: true }, tag("2026-12-14"), alle);
-  assert.strictEqual(r.xp, 10); assert.ok(!r.perfekt); assert.strictEqual(z.fehlerAusgebuegelt, 2);
+  assert.strictEqual(r.xp, 10); assert.ok(!r.perfekt);
 });
 
 test("Level-Grenzen", function () {
@@ -86,6 +86,7 @@ test("Abzeichen: erster Test, Volltreffer, Allrounder, Fehler-Killer", function 
   var z = S.leererZustand();
   var r = S.testAbgeschlossen(z, { fach: "mathe", richtig: 3, gesamt: 3, vollerTest: true, wiederholung: false }, tag("2026-12-14"), alle);
   assert.deepStrictEqual(r.neueAbzeichen.map(function (a) { return a.id; }), ["erster-test", "perfekt"]);
+  z.fehlerAusgebuegelt = 10;
   r = S.testAbgeschlossen(z, { fach: "franzoesisch", richtig: 10, gesamt: 12, vollerTest: false, wiederholung: true }, tag("2026-12-14"), alle);
   assert.deepStrictEqual(r.neueAbzeichen.map(function (a) { return a.id; }), ["alle-faecher", "fehler-10"]);
   r = S.testAbgeschlossen(z, { fach: "mathe", richtig: 3, gesamt: 3, vollerTest: true, wiederholung: true }, tag("2026-12-14"), alle);
@@ -96,6 +97,39 @@ test("Level-Aufstieg wird erkannt", function () {
   var z = S.leererZustand(); z.xp = 95;
   var r = lauf(z, "2026-12-14");
   assert.ok(r.levelAufstieg); assert.strictEqual(r.levelNachher.name, "Lehrling");
+});
+
+test("Meine Fehler: falsch rein, an 2 verschiedenen Tagen richtig raus", function () {
+  var z = S.leererZustand();
+  assert.ok(S.antwortGemerkt(z, "t#1", false, tag("2026-12-14")).neu);
+  S.antwortGemerkt(z, "t#1", true, tag("2026-12-14"));
+  S.antwortGemerkt(z, "t#1", true, tag("2026-12-14")); // gleicher Tag zählt nur einmal
+  assert.ok(z.fehler["t#1"]);
+  var r = S.antwortGemerkt(z, "t#1", true, tag("2026-12-15"));
+  assert.ok(r.entfernt); assert.ok(!z.fehler["t#1"]); assert.strictEqual(z.fehlerAusgebuegelt, 1);
+});
+
+test("Meine Fehler: erneut falsch setzt die richtigen Tage zurück", function () {
+  var z = S.leererZustand();
+  S.antwortGemerkt(z, "t#2", false, tag("2026-12-14"));
+  S.antwortGemerkt(z, "t#2", true, tag("2026-12-15"));
+  S.antwortGemerkt(z, "t#2", false, tag("2026-12-16"));
+  S.antwortGemerkt(z, "t#2", true, tag("2026-12-17"));
+  assert.ok(z.fehler["t#2"]); assert.strictEqual(z.fehler["t#2"].seit, "2026-12-14");
+  assert.ok(S.antwortGemerkt(z, "t#2", true, tag("2026-12-18")).entfernt);
+});
+
+test("Meine Fehler: richtige Antwort auf neue Frage ändert nichts", function () {
+  var z = S.leererZustand();
+  S.antwortGemerkt(z, "t#3", true, tag("2026-12-14"));
+  assert.deepStrictEqual(z.fehler, {});
+});
+
+test("Verlauf zählt Tests pro Tag", function () {
+  var z = S.leererZustand();
+  lauf(z, "2026-12-14"); lauf(z, "2026-12-14");
+  assert.strictEqual(z.verlauf["2026-12-14"].tests, 2);
+  assert.strictEqual(z.verlauf["2026-12-14"].fragen, 4);
 });
 
 console.log("\n" + ok + " Prüfungen bestanden.");

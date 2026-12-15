@@ -9,6 +9,9 @@ Fächer: Mathematik, Französisch (À plus! 2, Cornelsen), Deutsch, Englisch, Bi
 - Am Ende: Ergebnis, Fehlerliste und „Nur Fehler wiederholen“
 - Bestes Ergebnis pro Test wird auf dem Gerät gespeichert (kein Konto nötig)
 - **Motivation:** XP-Punkte und 9 Level (Anfänger bis Legende), Lern-Serie mit einem Joker pro Woche, 7 Abzeichen, Konfetti bei 100 %
+- **Meine Fehler:** jede falsche Antwort wird gemerkt und kann gezielt geübt werden; sie verschwindet erst nach 2× richtig an verschiedenen Tagen
+- **Vorlesen:** 🔊-Knopf bei Französisch und Englisch (Aufgabe und Lösungssatz), über die Sprachausgabe des Geräts
+- **Für Eltern:** Übersicht mit Tests pro Tag, Trefferquote, Serie, offenen Fehlern und Ergebnissen pro Test (Link unten auf jeder Seite)
 - **Einstellungen:** Name für die Begrüßung, Lieblingsfarbe, Hell/Dunkel (oder wie das Gerät), Töne an/aus
 - Kennzeichnung der Herkunft: **„Aus dem Buch“** (mit Seitenangabe) oder **„Ergänzt (nicht aus dem Buch)“**
 - Läuft als **installierbare App (PWA)** auf Handy, Tablet und PC und funktioniert danach auch offline
