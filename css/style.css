@@ -534,3 +534,12 @@ code, .formel { font-family: ui-monospace, Menlo, Consolas, monospace; backgroun
 .lehrer-links { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .lehrer-links .chip { text-decoration: none; font-size: 0.88rem; }
 .chip-ok { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+
+/* Texte mit Zeilennummern (Deutsch-Probearbeiten) */
+.zeilen ol { list-style: none; counter-reset: z; margin: .5em 0; padding: 0 0 0 2.4em; font: clamp(13px, 3.4vw, 16px)/1.7 Georgia, "Times New Roman", serif; overflow-x: auto; }
+.zeilen li { counter-increment: z; position: relative; white-space: nowrap; }
+.zeilen li:first-child::before, .zeilen li:nth-child(5n)::before { content: counter(z); position: absolute; left: -2.4em; width: 1.8em; text-align: right; font: 12px/2.1 system-ui, sans-serif; color: var(--muted); }
+.zeilen .abs { background: var(--fg); color: var(--card); padding: 0 .3em; font: 700 12px system-ui, sans-serif; }
+.zeilen .meta { font-size: .85em; color: var(--muted); }
+.zeilen .lead { font-style: italic; }
+.zeilen u { text-decoration-color: var(--primary); text-decoration-thickness: 2px; }
