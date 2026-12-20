@@ -1497,7 +1497,7 @@
   function bauplanExtrasOben(bp) {
     var lang = bp.sprache ? ' lang="' + bp.sprache + '"' : "";
     var html = "";
-    if (bp.aufgabe) html += '<section class="card bp-aufgabe"><h2>Your task</h2><div' + lang + ">" + bp.aufgabe + "</div></section>";
+    if (bp.aufgabe) html += '<section class="card bp-aufgabe"><h2>' + esc(bp.aufgabeTitel || "Your task") + '</h2><div' + lang + ">" + bp.aufgabe + "</div></section>";
     if (bp.material) {
       html += '<section class="card bp-material"><h2>📄 ' + esc(bp.material.titel || "Material") + "</h2>" +
         '<div lang="' + (bp.material.sprache || "de") + '">' + bp.material.text + "</div></section>";
